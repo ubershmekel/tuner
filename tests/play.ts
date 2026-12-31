@@ -1,8 +1,8 @@
-import { PitchEngine, tuneSettings, type EngineReading, type TrackedPitch } from '../src/engine';
+import { PitchEngine, tuneSettings, type EngineReading, type TrackedPitch, type TrackerSettings } from '../src/engine';
 
-/** Runs audio through the engine with Tune settings, as the app would. */
-export function play(samples: Float32Array, sampleRate: number): EngineReading[] {
-  const engine = new PitchEngine(sampleRate, tuneSettings);
+/** Runs audio through the engine as the app would. */
+export function play(samples: Float32Array, sampleRate: number, settings: TrackerSettings = tuneSettings): EngineReading[] {
+  const engine = new PitchEngine(sampleRate, settings);
   const out: EngineReading[] = [];
   for (let i = 0; i < samples.length; i += 512) {
     engine.push(samples.subarray(i, i + 512));

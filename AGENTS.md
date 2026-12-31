@@ -25,7 +25,7 @@ npx vite --port 5199 --strictPort
 npm run check:browser -- http://localhost:5199/ <screenshot folder>
 ```
 
-It takes about 40 seconds and uses `raw-local/guitar-fixture.wav` as the microphone. `raw-local` is not in git, so other machines must pass their own WAV file as a third argument. Put screenshots outside the repo.
+It takes about 40 seconds and uses `raw-local/guitar-fixture.wav` as the microphone. `raw-local` is not in git, so other machines must pass their own WAV file as a third argument. Follow is checked with `raw-local/horns-test-video.wav`, or a fourth argument. Put screenshots outside the repo.
 
 ## Recordings
 

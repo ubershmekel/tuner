@@ -1,8 +1,10 @@
 import { Mic } from './audio/mic';
 import type { EngineSettings } from './audio/messages';
-import { noteName, tuneSettings, withSteadiness, type TrackedPitch } from './engine';
+import { noteName, withSteadiness, type TrackedPitch } from './engine';
 import { Diagnostics } from './ui/diagnostics';
-import { PitchGraph, tuningOf } from './ui/pitch-graph';
+import { modes, ModePicker, type ModeId } from './ui/modes';
+import { NoteView } from './ui/note-view';
+import { PitchGraph, signed, tuningOf } from './ui/pitch-graph';
 import { A4_MAX, A4_MIN, loadSettings, saveSettings } from './ui/settings';
 import { StringProgress, StringRow } from './ui/strings';
 import { Zoom } from './ui/zoom';
@@ -15,6 +17,7 @@ const mic = new Mic(engineSettings());
 const diagnostics = new Diagnostics(mic);
 const graph = new PitchGraph();
 const zoom = new Zoom();
+const noteView = new NoteView();
 const strings = new StringProgress();
 const stringRow = new StringRow($('strings'));
 const dialog = $<HTMLDialogElement>('settings');
@@ -29,7 +32,7 @@ let arrivedAt = 0;
 let edge = 0;
 
 function engineSettings(): EngineSettings {
-  return { tracker: withSteadiness(tuneSettings, settings.steadiness), a4: settings.a4 };
+  return { tracker: withSteadiness(modes[settings.mode].tracker, settings.steadiness), a4: settings.a4 };
 }
 
 mic.onStatus = (status) => {
@@ -61,7 +64,7 @@ mic.onMessage = (m) => {
   pitch = m.pitch;
   if (!pitch) return;
   graph.add(pitch);
-  strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
+  if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
 };
 
 $('start').addEventListener('click', () => void mic.start());
@@ -70,18 +73,36 @@ let shownNote: number | null = null;
 
 function renderReadout(): void {
   $('readout').classList.toggle('stale', !listening || !pitch?.live);
-  if (!pitch) return;
-  if (pitch.note !== shownNote) {
-    shownNote = pitch.note;
-    showNote(pitch.note);
+  if (!pitch) {
+    if (shownNote === null) setText('direction', modes[settings.mode].prompt);
+    return;
   }
-  const tuning = tuningOf(pitch.cents);
-  const cents = Math.abs(Math.round(pitch.cents));
-  const text = { low: `▼ ${cents} cents too low`, high: `▲ ${cents} cents too high`, good: '✓ In tune' }[tuning];
-  if ($('direction').textContent !== text) $('direction').textContent = text;
-  const hz = `${pitch.hz.toFixed(1)} Hz`;
-  if ($('hz').textContent !== hz) $('hz').textContent = hz;
-  $('tune').dataset['tuning'] = tuning;
+  const { note, text, state } = settings.mode === 'follow' ? followReadout(pitch) : tuneReadout(pitch);
+  if (note !== shownNote) {
+    shownNote = note;
+    showNote(note);
+  }
+  setText('direction', text);
+  setText('hz', `${pitch.hz.toFixed(1)} Hz`);
+  $('app').dataset['tuning'] = state;
+}
+
+function setText(id: string, text: string): void {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+
+function tuneReadout({ note, cents }: TrackedPitch) {
+  const state = tuningOf(cents);
+  const off = Math.abs(Math.round(cents));
+  const text = { low: `▼ ${off} cents too low`, high: `▲ ${off} cents too high`, good: '✓ In tune' }[state];
+  return { note, text, state };
+}
+
+/** Names the held note and its average, so vibrato does not make them flicker. In between, shows the moving pitch. */
+function followReadout({ note, cents }: TrackedPitch) {
+  const { holding } = graph.held;
+  if (!holding) return { note, text: `${signed(cents)} cents`, state: 'none' };
+  return { note: holding.note, text: `Average ${signed((holding.pitch - holding.note) * 100)} cents`, state: 'average' };
 }
 
 /** The old note slides out to the left while the new one slides in. */
@@ -111,8 +132,15 @@ function frame(now: number): void {
     edge = Math.max(edge, graph.end + Math.max(0, Math.min(0.1, (now - arrivedAt) / 1000)));
   }
   renderReadout();
-  zoom.update(pitch?.live ? pitch.cents : null, dt);
-  graph.draw($<HTMLCanvasElement>('graph'), edge, zoom.range);
+  const canvas = $<HTMLCanvasElement>('graph');
+  if (settings.mode === 'follow') {
+    const extent = graph.extent();
+    if (extent) noteView.update(extent.low, extent.high, extent.latest, dt);
+    graph.drawNotes(canvas, edge, noteView);
+  } else {
+    zoom.update(pitch?.live ? pitch.cents : null, dt);
+    graph.draw(canvas, edge, zoom.range);
+  }
   stringRow.render(strings.ticked, pitch?.live ? pitch.note : null);
   if (dialog.open && micCheck.open) diagnostics.draw(now);
   requestAnimationFrame(frame);
@@ -126,16 +154,24 @@ setInterval(() => {
   }
 }, 500);
 
-// Settings
+// Mode and settings
+const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (mode: ModeId) => {
+  if (mode === 'tune' && settings.mode !== 'tune') graph.startTune();
+  settings.mode = mode;
+  applySettings();
+});
 const a4Input = $<HTMLInputElement>('a4');
 const steadiness = $<HTMLInputElement>('steadiness');
 const showStrings = $<HTMLInputElement>('show-strings');
 
 function applySettings(): void {
+  picker.show(settings.mode);
+  $('graph').ariaLabel = modes[settings.mode].graphLabel;
   a4Input.value = String(settings.a4);
   steadiness.value = String(settings.steadiness);
   showStrings.checked = settings.showStrings;
-  $('strings').hidden = $('clear-ticks').hidden = !settings.showStrings;
+  $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
+  $('clear-ticks').hidden = !settings.showStrings;
   mic.configure(engineSettings());
   saveSettings(settings);
 }

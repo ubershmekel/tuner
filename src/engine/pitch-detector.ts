@@ -7,6 +7,8 @@ export interface PitchReading {
   confidence: number;
   /** RMS level in dB relative to full scale. -Infinity for digital silence. */
   level: number;
+  /** Seconds from the middle of the window's energy to its end. A moving pitch is heard at that middle. */
+  age: number;
 }
 
 export interface PitchDetectorOptions {
@@ -67,19 +69,22 @@ export class PitchDetector {
     for (let i = 0; i < w; i++) mean += samples[i]!;
     mean /= w;
     let energy = 0;
+    let moment = 0;
     for (let i = 0; i < w; i++) {
       const v = samples[i]! - mean;
       this.x[i] = v;
       energy += v * v;
+      moment += v * v * i;
     }
     const level = energy > 0 ? 10 * Math.log10(energy / w) : -Infinity;
-    if (energy / w < 1e-14) return { frequency: null, confidence: 0, level };
+    const age = (energy > 0 ? w - moment / energy : w / 2) / this.sampleRate;
+    if (energy / w < 1e-14) return { frequency: null, confidence: 0, level, age };
 
     this.computeNsdf(energy);
     const lag = this.pickLag();
-    if (lag === 0) return { frequency: null, confidence: 0, level };
+    if (lag === 0) return { frequency: null, confidence: 0, level, age };
     const confidence = Math.max(0, Math.min(1, this.peakAt(lag).value));
-    return { frequency: this.sampleRate / this.refine(lag), confidence, level };
+    return { frequency: this.sampleRate / this.refine(lag), confidence, level, age };
   }
 
   private computeNsdf(energy: number): void {

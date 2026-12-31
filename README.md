@@ -6,6 +6,7 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
 
 <img src="docs/screenshot.png" width="300" alt="The tuner showing a note, how many cents off it is, and a graph of the pitch over the last few seconds">
 
+- **Two modes.** *Tune* gets you to a note. *Follow* shows your pitch moving across notes, for singing, slides and vibrato, and averages each note you hold.
 - **Finds the note by itself.** There is no need to pick a string, and it works for any note from about 50 to 1600 Hz.
 - **Shows pitch over time.** The graph zooms in as you get close. Blue is too low, red is too high, and green is within 2 cents.
 - **Follows a string as it fades**, and ignores the wobble right after a pluck.
@@ -26,7 +27,7 @@ npm run build    # type-checks, then writes dist/
 
 Browsers only allow the microphone on HTTPS or localhost. To try a build on a phone, run `npm run phone` and open `https://<your computer's IP>:5443` on the same network. The certificate is self-signed, so the browser will warn you first.
 
-`npm run check:browser -- <url> <screenshot folder> <recording.wav>` drives a running copy in your installed Chrome, using a WAV file as the microphone.
+`npm run check:browser -- <url> <screenshot folder> <recording.wav> <recording for Follow.wav>` drives a running copy in your installed Chrome, using a WAV file as the microphone.
 
 Some tests use guitar recordings that are not in the repo. They are skipped when the files are missing. The rest use generated sounds.
 
@@ -37,7 +38,8 @@ Every push to `main` is tested and published to GitHub Pages.
 1. An audio worklet passes microphone samples to a web worker, so detection never blocks the page.
 2. [pitch-detector.ts](src/engine/pitch-detector.ts) finds the pitch with the McLeod method, a normalised autocorrelation.
 3. [sustain.ts](src/engine/sustain.ts) follows the note's overtones once the string gets too quiet for that.
-4. [tracker.ts](src/engine/tracker.ts) decides which note to show and smooths the reading.
+4. [tracker.ts](src/engine/tracker.ts) decides which note to show and smooths the reading. It also holds the settings of each mode.
+5. [held.ts](src/engine/held.ts) finds held notes and averages them, for Follow.
 
 Everything in [src/engine](src/engine) is plain TypeScript with no browser dependencies: samples in, notes out.
 

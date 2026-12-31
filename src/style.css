@@ -9,6 +9,7 @@
   --low: #4aa3ff;
   --high: #ff6257;
   --good: #3fdc8b;
+  --average: #f2b84b;
   font: 16px/1.45 system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -22,8 +23,8 @@ button.icon { background: none; color: var(--dim); padding: 0; width: 3rem; heig
 :focus-visible { outline: 3px solid var(--low); outline-offset: 2px; }
 canvas { display: block; width: 100%; }
 
-/* Tune */
-#tune {
+/* Main screen */
+#app {
   position: relative;
   height: 100dvh;
   display: grid;
@@ -33,6 +34,11 @@ canvas { display: block; width: 100%; }
   -webkit-user-select: none;
 }
 #open-settings { position: absolute; z-index: 1; top: calc(0.5rem + env(safe-area-inset-top)); right: calc(0.5rem + env(safe-area-inset-right)); }
+#open-modes {
+  position: absolute; z-index: 1; top: calc(0.5rem + env(safe-area-inset-top)); left: calc(0.5rem + env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem; background: none; color: var(--text);
+}
+#open-modes svg { color: var(--dim); }
 #readout { text-align: center; padding: 1.25rem 1rem 1rem; transition: opacity 0.25s; }
 #readout.stale { opacity: 0.4; }
 #note { position: relative; height: 1.05em; font-size: min(42vw, 25dvh); font-weight: 700; line-height: 1.05; }
@@ -44,6 +50,7 @@ canvas { display: block; width: 100%; }
 #hz { min-height: 1.45em; font-size: clamp(1.1rem, 5vw, 1.4rem); color: var(--dim); font-variant-numeric: tabular-nums; }
 [data-tuning='low'] #direction { color: var(--low); }
 [data-tuning='high'] #direction { color: var(--high); }
+[data-tuning='average'] #direction { color: var(--average); }
 [data-tuning='good'] #direction, [data-tuning='good'] #note { color: var(--good); }
 @keyframes arrive { from { opacity: 0; transform: translateX(18%); } }
 @keyframes leave { to { opacity: 0; transform: translateX(-18%); } }
@@ -68,17 +75,25 @@ canvas { display: block; width: 100%; }
 #strings .done i { visibility: visible; }
 
 @media (orientation: landscape) and (max-height: 600px) {
-  #tune { grid-template: minmax(0, 1fr) auto / minmax(0, 2fr) minmax(0, 3fr); }
+  #app { grid-template: minmax(0, 1fr) auto / minmax(0, 2fr) minmax(0, 3fr); }
   #readout { align-self: center; padding: 0 1rem; }
   #note { font-size: min(24vw, 48dvh); }
   #direction { font-size: clamp(1.2rem, 3.2vw, 1.75rem); }
   #graph-area { grid-area: 1 / 2 / 3 / 3; }
-  #open-settings { right: auto; left: calc(0.5rem + env(safe-area-inset-left)); }
+  #open-settings { right: calc(60% + 0.5rem); }
   #strings { padding: 0 1rem 0.5rem; }
 }
 
+/* Mode picker */
+#modes { width: min(20rem, calc(100% - 1rem)); margin: calc(3.75rem + env(safe-area-inset-top)) auto auto calc(0.5rem + env(safe-area-inset-left)); padding: 0; border: 1px solid #54616d; border-radius: 0.8rem; background: #141b22; color: var(--text); }
+#modes button { display: block; width: 100%; padding: 0.75rem 1rem; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
+#modes button + button { border-top: 1px solid var(--line); }
+#modes button[aria-current] { background: #22303c; }
+#modes strong { display: block; font-size: 1.125rem; }
+#modes span { color: var(--dim); }
+
 /* Settings */
-dialog {
+#settings {
   width: 100%; max-width: 32rem; height: 100dvh; max-height: none; margin: 0 auto; border: 0; color: var(--text); background: #141b22;
   padding: calc(0.75rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) calc(1.25rem + env(safe-area-inset-left));
 }

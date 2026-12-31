@@ -1,7 +1,10 @@
 import { median } from './stats';
 import type { StreamReading } from './stream';
 
+/** How a mode listens and reacts. */
 export interface TrackerSettings {
+  /** Length of audio behind each reading. Shorter keeps up with fast vibrato, longer is steadier. */
+  windowSeconds: number;
   /** Readings below these are ignored, and the last good one is held. */
   minConfidence: number;
   minLevel: number;
@@ -24,9 +27,19 @@ export interface TrackerSettings {
   harmonicPersistSeconds: number;
   /** How long good readings may be missing before the display dims. */
   holdSeconds: number;
+  /** A pitch moving less than this per reading is sliding, so it is followed across notes. 0 turns this off. */
+  glideCents: number;
+  /** A level falling this much within DAMPED_READINGS means a hand has stopped the string, so its pitch is ignored. */
+  dampedDb: number;
+  /**
+   * How far a note must have faded before a lone overtone is taken for what is left of it.
+   * When following slides, also how far before the partials are used, because they are too slow for a moving pitch.
+   */
+  fadedDb: number;
 }
 
 export const tuneSettings: TrackerSettings = {
+  windowSeconds: 0.085,
   minConfidence: 0.88,
   minLevel: -75,
   attackSeconds: 0.1,
@@ -38,12 +51,36 @@ export const tuneSettings: TrackerSettings = {
   persistSeconds: 0.045,
   harmonicPersistSeconds: 0.5,
   holdSeconds: 0.15,
+  glideCents: 0,
+  dampedDb: 5,
+  fadedDb: 8,
+};
+
+/** Quick enough for vibrato and slides, and made for voices: loudness may swing without meaning anything. */
+export const followSettings: TrackerSettings = {
+  windowSeconds: 0.05,
+  minConfidence: 0.75,
+  minLevel: -75,
+  attackSeconds: 0,
+  pluckCents: 0,
+  settleSeconds: 0.1,
+  medianSeconds: 0.05,
+  easeSeconds: 0.015,
+  leaveCents: 60,
+  persistSeconds: 0.045,
+  harmonicPersistSeconds: 0.12,
+  holdSeconds: 0.1,
+  glideCents: 100,
+  dampedDb: Infinity,
+  fadedDb: 20,
 };
 
 /** A doubted shift is still followed this slowly, so constant plucking cannot hide a real one. */
 const DOUBT_EASE_SECONDS = 1.5;
 /** Readings needed before a big shift is believed. The first ones still contain the pluck itself. */
 const BELIEVE_READINGS = 4;
+/** A slide must be heard without a longer break than this. */
+const GLIDE_GAP_SECONDS = 0.05;
 
 /** Applies the 0..100 Steadiness slider. 50 leaves the mode as designed. */
 export function withSteadiness(settings: TrackerSettings, steadiness: number): TrackerSettings {
@@ -65,6 +102,8 @@ export interface TrackedPitch {
   /** False while the last good reading is being held. */
   live: boolean;
   onset: boolean;
+  /** The reading behind this one before smoothing, and when it was heard. Null if there was no good one. */
+  heard: { time: number; pitch: number } | null;
 }
 
 /** Turns jumpy readings into a steady one with a locked note. */
@@ -78,6 +117,8 @@ export class PitchTracker {
   private candidate: { note: number; since: number; readings: { pitch: number; time: number }[] } | null = null;
   private onsetAt = -Infinity;
   private goodAt = -Infinity;
+  /** The last accepted pitch, before smoothing. */
+  private lastPitch = 0;
   /** True while the last pluck may still be bending the locked note. */
   private doubting = false;
   private lastTime = 0;
@@ -122,17 +163,22 @@ export class PitchTracker {
       cents: (this.smooth - this.note) * 100,
       live: ringing || r.time - this.goodAt <= s.holdSeconds,
       onset: r.onset,
+      heard: this.goodAt === r.time ? { time: r.time - r.age, pitch: this.lastPitch } : null,
     };
   }
 
   private accept(pitch: number, time: number, dt: number): void {
     const s = this.settings;
     if (this.note === null || Math.abs(pitch - this.note) * 100 > s.leaveCents) {
-      this.consider(pitch, time);
-      return;
+      const sliding = time - this.goodAt < GLIDE_GAP_SECONDS && Math.abs(pitch - this.lastPitch) * 100 < s.glideCents;
+      if (this.note === null || !sliding) {
+        this.consider(pitch, time);
+        return;
+      }
     }
     this.candidate = null;
     this.goodAt = time;
+    this.lastPitch = pitch;
     this.recent.push({ pitch, time });
     this.recent = this.recent.filter((p) => time - p.time < s.medianSeconds);
     const target = median(this.recent.map((p) => p.pitch));
@@ -140,6 +186,7 @@ export class PitchTracker {
     const doubt = this.doubtCents(shift * 100, time) / 100;
     const doubted = Math.max(-doubt, Math.min(doubt, shift));
     this.smooth += (shift - doubted) * ease(dt, s.easeSeconds) + doubted * ease(dt, DOUBT_EASE_SECONDS);
+    if (Math.abs(this.smooth - this.note) * 100 > s.leaveCents) this.note = Math.round(this.smooth);
   }
 
   /** How many cents of a shift may be the pluck's doing. */
@@ -156,8 +203,10 @@ export class PitchTracker {
   private consider(pitch: number, time: number): void {
     const s = this.settings;
     const note = Math.round(pitch);
+    const last = this.candidate?.readings.at(-1);
+    const sliding = last && time - last.time < GLIDE_GAP_SECONDS && Math.abs(pitch - last.pitch) * 100 < s.glideCents;
     // Allow a neighbour, so a pitch midway between two notes can still settle.
-    if (!this.candidate || Math.abs(pitch - this.candidate.note) * 100 > s.leaveCents) {
+    if (!this.candidate || (!sliding && Math.abs(pitch - this.candidate.note) * 100 > s.leaveCents)) {
       this.candidate = { note, since: time, readings: [] };
     }
     this.candidate.readings.push({ pitch, time });
@@ -171,6 +220,7 @@ export class PitchTracker {
     this.note = Math.round(this.smooth);
     this.candidate = null;
     this.goodAt = time;
+    this.lastPitch = pitch;
     this.doubting = false; // there is no earlier reading of this note to prefer
   }
 }

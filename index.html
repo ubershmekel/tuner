@@ -11,7 +11,10 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="tune" data-tuning="none">
+    <main id="app" data-tuning="none">
+      <button id="open-modes" type="button" aria-haspopup="dialog"><span>Tune</span>
+        <svg viewBox="0 0 12 8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" /></svg>
+      </button>
       <button id="open-settings" class="icon" type="button" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" />
@@ -20,12 +23,12 @@
 
       <section id="readout" class="stale">
         <div id="note"></div>
-        <div id="direction">Play a note</div>
+        <div id="direction"></div>
         <div id="hz"></div>
       </section>
 
       <section id="graph-area">
-        <canvas id="graph" role="img" aria-label="Pitch over time. Above the centre line is too high, below is too low."></canvas>
+        <canvas id="graph" role="img"></canvas>
         <div id="gate">
           <p id="gate-text" role="status">Audio stays on this device.</p>
           <button id="start" type="button">Start listening</button>
@@ -36,6 +39,8 @@
         <ul id="strings" aria-label="Guitar strings, ticked once in tune"></ul>
       </footer>
     </main>
+
+    <dialog id="modes" aria-label="Mode"></dialog>
 
     <dialog id="settings" aria-labelledby="settings-title">
       <header>

@@ -1,4 +1,4 @@
-import { PitchDetector, type PitchReading } from './pitch-detector';
+import { defaultPitchOptions, PitchDetector, type PitchReading } from './pitch-detector';
 
 export interface StreamReading extends PitchReading {
   /** Seconds of audio since the stream began, at the end of the analysed window. */
@@ -24,7 +24,7 @@ const LOOK_BACK = 5;
 
 /** Turns audio chunks of any size into evenly spaced pitch readings. */
 export class PitchStream {
-  readonly detector: PitchDetector;
+  private detector: PitchDetector;
   private readonly history: Float32Array;
   private readonly hop: number;
   private end = 0;
@@ -38,14 +38,23 @@ export class PitchStream {
   constructor(
     readonly sampleRate: number,
     private readonly keep = 16384,
+    private windowSeconds = defaultPitchOptions.windowSeconds,
     readingsPerSecond = 60,
     private readonly onsetOptions: OnsetOptions = defaultOnsetOptions,
   ) {
-    this.detector = new PitchDetector(sampleRate);
+    this.detector = new PitchDetector(sampleRate, { windowSeconds });
     if (keep < this.detector.windowSize) throw new Error('keep must cover the detector window');
     this.history = new Float32Array(keep * 4);
     this.hop = sampleRate / readingsPerSecond;
     this.due = this.detector.windowSize;
+  }
+
+  /** Changes how much audio each reading covers, without missing a reading. */
+  setWindow(seconds: number): void {
+    if (seconds === this.windowSeconds) return;
+    this.windowSeconds = seconds;
+    this.detector = new PitchDetector(this.sampleRate, { windowSeconds: seconds });
+    this.due = Math.max(this.due, this.detector.windowSize);
   }
 
   get sampleCount(): number {

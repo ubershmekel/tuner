@@ -7,7 +7,7 @@ function run(steps: [number, number, number?][], tracker = new PitchTracker(tune
   let i = 0;
   for (const [frequency, seconds, confidence = 1] of steps) {
     for (let n = Math.round(seconds * 60); n > 0; n--, i++) {
-      const p = tracker.update({ time: i / 60, frequency, confidence, level: -30, onset: i === 0 });
+      const p = tracker.update({ time: i / 60, frequency, confidence, level: -30, age: 0, onset: i === 0 });
       if (p) out.push(p);
     }
   }

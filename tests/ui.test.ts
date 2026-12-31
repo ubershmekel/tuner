@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { PitchGraph, tuningOf } from '../src/ui/pitch-graph';
+import { NoteView } from '../src/ui/note-view';
 import { StringProgress } from '../src/ui/strings';
 import { Zoom } from '../src/ui/zoom';
 
@@ -44,6 +45,32 @@ it('scrolls the graph only while a note sounds', () => {
   // The mic restarted, so audio time went back to the beginning.
   add(0.1, true);
   expect(graph.end).toBeCloseTo(1.5);
+});
+
+it('shows the whole trace in Follow, and the newest pitch when it does not fit', () => {
+  const view = new NoteView();
+  const settle = (low: number, high: number, latest: number) => {
+    for (let i = 0; i < 300; i++) view.update(low, high, latest, 1 / 60);
+    return [view.centre - view.half, view.centre + view.half] as const;
+  };
+  const [bottom, top] = settle(57, 69, 57);
+  expect(bottom).toBeLessThan(57);
+  expect(top).toBeGreaterThan(69);
+  for (const latest of [40, 80]) {
+    const [from, to] = settle(40, 80, latest);
+    expect(from).toBeLessThan(latest - 1);
+    expect(to).toBeGreaterThan(latest + 1);
+  }
+});
+
+it('does not move the Follow view for a blip', () => {
+  const graph = new PitchGraph();
+  const add = (time: number, note: number) => graph.add({ time, note, cents: 0, live: true, onset: false });
+  for (let i = 0; i < 60; i++) add(i / 60, 57);
+  for (let i = 0; i < 5; i++) add(2 + i / 60, 33);
+  expect(graph.extent()).toEqual({ low: 57, high: 57, latest: 57 });
+  for (let i = 5; i < 30; i++) add(2 + i / 60, 33);
+  expect(graph.extent()).toEqual({ low: 33, high: 57, latest: 33 });
 });
 
 it('ticks a string only after it is held in tune', () => {

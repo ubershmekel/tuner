@@ -1,10 +1,10 @@
 // Drives the page in the installed Chrome at phone size, with a WAV file as the microphone.
-// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav]
+// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav] [wav for Follow]
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
-const [url, shots, wav = 'raw-local/guitar-fixture.wav'] = process.argv.slice(2);
-if (!url || !shots) throw new Error('Usage: browser-check.mjs <url> <screenshot folder> [wav]');
+const [url, shots, wav = 'raw-local/guitar-fixture.wav', followWav = 'raw-local/horns-test-video.wav'] = process.argv.slice(2);
+if (!url || !shots) throw new Error('Usage: browser-check.mjs <url> <screenshot folder> [wav] [wav for Follow]');
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ignoreHTTPSErrors: true };
 const text = (page, id) => page.locator(`#${id}`).innerText();
 
@@ -70,6 +70,38 @@ async function listen() {
   await browser.close();
 }
 
+async function follow() {
+  const { browser, page } = await open('follow', [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(followWav)}`,
+  ]);
+  await page.tap('#open-modes');
+  await page.screenshot({ path: `${shots}/modes.png` });
+  await page.tap('#modes [data-mode=follow]');
+  console.log('follow prompt:', await text(page, 'direction'));
+  await page.tap('#start');
+  for (let i = 1; i <= 23; i++) {
+    await page.waitForTimeout(1000);
+    console.log(`follow ${i}s: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`);
+    if (i % 5 === 0) await page.screenshot({ path: `${shots}/follow-${i}.png` });
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}/follow-landscape.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.tap('#open-modes');
+  await page.tap('#modes [data-mode=tune]');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${shots}/follow-to-tune.png` });
+  console.log('still listening after changing mode:', await page.locator('#gate').isHidden());
+  await page.tap('#open-modes');
+  await page.tap('#modes [data-mode=follow]');
+  await page.reload();
+  console.log('mode after reload:', await text(page, 'open-modes'));
+  await browser.close();
+}
+
 async function denied() {
   const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
   await page.tap('#start');
@@ -104,6 +136,6 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), denied(), interrupted()]);
+const results = await Promise.allSettled([listen(), follow(), denied(), interrupted()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;

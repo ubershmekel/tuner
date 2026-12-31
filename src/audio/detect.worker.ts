@@ -14,8 +14,7 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     engine = new PitchEngine(data.sampleRate, data.tracker, data.a4, analyser.size);
     listen(engine, analyser, data.port);
   } else if (engine) {
-    engine.tracker.settings = data.tracker;
-    engine.tracker.a4 = data.a4;
+    engine.configure(data.tracker, data.a4);
   }
 };
 
