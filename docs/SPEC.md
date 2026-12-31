@@ -1,0 +1,80 @@
+# Spec
+
+The owner's original request, lightly condensed, with later decisions marked **Update**.
+
+A fast, ad-free tuner in the browser for iPhone, Android and desktop. Main use: tuning a guitar. Also: seeing what pitch I'm singing, and measuring the pitch and overtones of a 3D-printed horn.
+
+It replaces an app whose readout jumps on every pluck and whose wide green zone hides whether you're slightly flat or sharp. The two things that matter most are a steady reading and an obvious "too low" or "too high".
+
+## Stack
+- TypeScript, Vite, Canvas 2D, no UI framework. Vitest.
+- AudioWorklet captures samples. Detection runs in a Web Worker.
+- Installable PWA that works offline. No ads, accounts, analytics or network calls. Audio never leaves the device.
+- The pitch engine is a separate module with no DOM or Web Audio dependencies: samples and sample rate in; frequency, confidence and level out. It may later be ported to Rust, or the app wrapped with Capacitor.
+
+## Audio
+- Request the mic from a tap, with echoCancellation, noiseSuppression and autoGainControl false. Don't use `exact`, and don't assume the browser obeyed.
+- Use the AudioContext's real sample rate. Never hard-code it.
+- Handle denied permission, interruptions and returning from the background with clear messages and a one-tap restart.
+- Keep the screen awake while listening, where supported.
+
+## Pitch engine
+- FFT-accelerated YIN or McLeod with sub-sample interpolation. At least 60–1500 Hz, about 60 readings per second.
+- Attack: detect each pluck and smooth the previous reading for about 100 ms, or at least show the pluck visually.
+- Smoothing: median over about 100 ms, reset when the note changes so it never lags across strings.
+- Note lock: a new note or octave must persist briefly before the display switches. Watch for octave errors as a string fades. Or animate one leaving as the other comes in.
+- Fade: when confidence or level drops, freeze the last good reading and dim it. Avoid chasing noise.
+- These values are configurable per mode, plus one user-facing "Steadiness" slider.
+- **Update:** keep detecting a fading note for as long as possible while ignoring the noise.
+
+## Modes
+Named after the goal, not the instrument. Show the caption in the mode picker.
+
+| Mode | Caption | Behaviour |
+|---|---|---|
+| Tune | Get to a note | Very steady. Locks to the nearest note |
+| Follow | Watch the pitch move | Light smoothing so vibrato and slides survive. Scrolls across notes. Shows the average of each held note |
+| Measure | Find out what this is | Averages a held sound. Capture gives the mean pitch, spread and strongest overtones. Keeps a list of captures to compare |
+| Spectrum | See the overtones | Live spectrum, described below |
+
+Tune, Follow and Measure share one graph and differ in how it reacts.
+
+- **Update:** the row of guitar strings, each ticked once held within ±3 cents, is a setting. Off by default, and remembered.
+- **Update:** the main page must be clean and simple. Diagnostics and performance metrics belong in Settings.
+
+## Pitch graph
+- Time runs left to right, newest at the right. Pitch is vertical, so above the centre line always means too high.
+- In Tune, the target is a bold centre line. Fill the gap between it and the pitch line: blue when low, red when high.
+- Keep the colour strong until within ±2 cents, then turn green. Never rely on colour alone; position must tell the same story.
+- Zoom in smoothly as the pitch nears the target, so the last 5 cents fill much of the screen. Add hysteresis so the zoom doesn't flicker, and show the scale.
+- The note name is readable from arm's length. Whole cents in Tune; Hz and decimals in Measure.
+- **Update:** Tune shows Hz too.
+- **Update:** the graph scrolls slowly, and pauses while no note is sounding.
+
+## Spectrum mode
+- Logarithmic frequency axis, about 50 Hz to 8 kHz, level in dB. Longer FFT window than the pitch detector (around 16384 samples).
+- Label the strongest peaks with Hz, note and cents.
+- Mark where exact multiples of the detected fundamental would fall, to show how far real overtones stray. Find peaks independently; don't assume they are harmonic.
+- Freeze, peak hold, tap a peak for details, and overlay a saved capture to compare two horns.
+- Say in the UI that levels are relative, because the mic and browser affect them.
+
+## Layout
+- Phone in portrait first. Landscape and desktop must also work.
+- Set portrait in the manifest, but iPhone browsers may ignore it. Rotating must never restart audio or lose history. Don't fake a lock by counter-rotating the page.
+- Dark theme, A4 reference adjustable (default 440 Hz), settings remembered.
+
+## Test targets
+`raw-local/guitar-fixture.wav` (44.1 kHz mono, 33 s). The expected medians, within ±1 cent, are the table in `tests/fixture.test.ts`. With Tune settings:
+- Average frame-to-frame movement under 0.25 cents from 250 ms after each pluck.
+- No wrong octave displayed during the expected windows.
+- The new note appears within 300 ms of changing strings.
+- Synthetic tones with harmonics, at 44.1 and 48 kHz, read within 0.1 cents.
+- Detection under 8 ms per reading on a mid-range phone, with the timing shown in a debug panel.
+
+If a target proves unrealistic, show the numbers. Don't loosen the test quietly.
+
+## Not in version 1
+Reference tone playback, chord detection, accounts, app store builds.
+
+## Order of work
+Mic test page, engine and tests, Tune, Follow, Measure, Spectrum. Check each in a real browser at phone size.

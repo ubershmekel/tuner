@@ -2,6 +2,16 @@
 
 See [README.md](README.md) for the commands and how the code is organised.
 
+- [docs/SPEC.md](docs/SPEC.md): what the owner asked for, including later changes. Read it before building a mode.
+- [docs/TODO.md](docs/TODO.md): what is done, what is next, open questions. Keep it up to date.
+
+## Working rules
+
+- Never loosen a test to make it pass. If a target is unrealistic, show the owner the numbers.
+- Never commit anything from `raw-local`.
+- Commit at each working step, but do not push unless asked. A push to `main` publishes the site.
+- Show the owner each mode before starting the next, and say what could not be tested without a real phone.
+
 ## Running tests on Windows
 
 If every test file fails with "Vitest failed to find the current suite", the working directory has a lowercase drive letter (`e:\`). Run from `E:\...` instead: `cd /e/dev/apps/tuner` in Git Bash, or `Set-Location E:\dev\apps\tuner` in PowerShell. The code is not at fault.
