@@ -20,6 +20,7 @@
       <section id="readout" class="stale">
         <div id="note"></div>
         <div id="direction">Play a note</div>
+        <div id="hz"></div>
       </section>
 
       <section id="graph-area">
@@ -52,7 +53,9 @@
       <input id="steadiness" type="range" min="0" max="100" step="5" />
       <div class="ends"><span>Quicker</span><span>Steadier</span></div>
 
-      <button id="clear-ticks" class="secondary" type="button">Clear string ticks</button>
+      <label class="switch" for="show-strings">Show guitar strings <input id="show-strings" type="checkbox" role="switch" /></label>
+      <p class="hint">Standard tuning. Each string gets a tick once it has been held in tune.</p>
+      <button id="clear-ticks" class="secondary" type="button">Clear ticks</button>
 
       <h2>Performance</h2>
       <dl id="performance"></dl>

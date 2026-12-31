@@ -1,4 +1,4 @@
-import type { StreamReading } from '../engine';
+import type { StreamReading, TrackedPitch, TrackerSettings } from '../engine';
 
 /** Main thread to detection worker. Audio itself arrives on the port, straight from the worklet. */
 export interface WorkerInit {
@@ -6,10 +6,20 @@ export interface WorkerInit {
   port: MessagePort;
 }
 
+/** May be sent again at any time while listening. */
+export interface EngineSettings {
+  tracker: TrackerSettings;
+  a4: number;
+}
+
+export type ToWorker = ({ type: 'start' } & WorkerInit & EngineSettings) | ({ type: 'settings' } & EngineSettings);
+
 /** Detection worker to main thread. */
 export type WorkerMessage =
   | (StreamReading & {
       type: 'reading';
+      /** The steady pitch to display, or null before the first note. */
+      pitch: TrackedPitch | null;
       /** Time spent detecting this pitch. */
       detectMs: number;
       /** Samples received since start, and when the last of them arrived. */

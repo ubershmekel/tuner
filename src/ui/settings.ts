@@ -2,12 +2,14 @@ export interface Settings {
   a4: number;
   /** 0..100. 50 is the mode as designed. */
   steadiness: number;
+  /** Shows a row of guitar strings that tick themselves once in tune. */
+  showStrings: boolean;
 }
 
 const KEY = 'tuner-settings';
 export const A4_MIN = 400;
 export const A4_MAX = 480;
-const defaults: Settings = { a4: 440, steadiness: 50 };
+const defaults: Settings = { a4: 440, steadiness: 50, showStrings: false };
 
 const inRange = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && value >= min && value <= max ? value : fallback;
@@ -18,6 +20,7 @@ export function loadSettings(): Settings {
     return {
       a4: inRange(saved.a4, A4_MIN, A4_MAX, defaults.a4),
       steadiness: inRange(saved.steadiness, 0, 100, defaults.steadiness),
+      showStrings: saved.showStrings === true,
     };
   } catch {
     return { ...defaults };

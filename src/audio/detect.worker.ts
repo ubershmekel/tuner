@@ -1,27 +1,38 @@
-import { PitchStream, SpectrumAnalyser } from '../engine';
-import type { WorkerInit, WorkerMessage } from './messages';
+import { PitchEngine, SpectrumAnalyser } from '../engine';
+import type { ToWorker, WorkerMessage } from './messages';
 
 const READINGS_PER_SPECTRUM = 3;
 
 const send = (message: WorkerMessage, transfer: Transferable[] = []) =>
   (self as unknown as Worker).postMessage(message, transfer);
 
-self.onmessage = ({ data: { sampleRate, port } }: MessageEvent<WorkerInit>) => {
-  const analyser = new SpectrumAnalyser(sampleRate);
-  const stream = new PitchStream(sampleRate, Math.max(16384, analyser.size));
-  let readings = 0;
+let engine: PitchEngine | null = null;
 
+self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
+  if (data.type === 'start') {
+    const analyser = new SpectrumAnalyser(data.sampleRate);
+    engine = new PitchEngine(data.sampleRate, data.tracker, data.a4, analyser.size);
+    listen(engine, analyser, data.port);
+  } else if (engine) {
+    engine.tracker.settings = data.tracker;
+    engine.tracker.a4 = data.a4;
+  }
+};
+
+function listen(engine: PitchEngine, analyser: SpectrumAnalyser, port: MessagePort): void {
+  let readings = 0;
   port.onmessage = ({ data: chunk }: MessageEvent<Float32Array>) => {
-    stream.push(chunk);
+    engine.push(chunk);
     const arrivedMs = performance.now();
     for (;;) {
       const t0 = performance.now();
-      const reading = stream.next();
+      const reading = engine.next();
       if (!reading) return;
       const detectMs = performance.now() - t0;
-      send({ type: 'reading', ...reading, detectMs, sampleCount: stream.sampleCount, arrivedMs });
+      const { raw, pitch } = reading;
+      send({ type: 'reading', ...raw, pitch, detectMs, sampleCount: engine.stream.sampleCount, arrivedMs });
 
-      const samples = readings++ % READINGS_PER_SPECTRUM === 0 ? stream.latest(analyser.size) : null;
+      const samples = readings++ % READINGS_PER_SPECTRUM === 0 ? engine.stream.latest(analyser.size) : null;
       if (samples) {
         const t1 = performance.now();
         const db = analyser.analyse(samples);
@@ -32,4 +43,4 @@ self.onmessage = ({ data: { sampleRate, port } }: MessageEvent<WorkerInit>) => {
       }
     }
   };
-};
+}

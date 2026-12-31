@@ -26,8 +26,9 @@ async function listen() {
     `--use-file-for-fake-audio-capture=${resolve(wav)}`,
   ]);
   await page.screenshot({ path: `${shots}/idle.png` });
+  console.log('strings hidden by default:', await page.locator('#strings').isHidden());
   await page.tap('#start');
-  const line = async () => `${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')}`;
+  const line = async () => `${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`;
   const wanted = { low: /too low/, high: /too high/, good: /In tune/ };
   for (let i = 1; i <= 66; i++) {
     await page.waitForTimeout(500);
@@ -38,6 +39,11 @@ async function listen() {
         await page.screenshot({ path: `${shots}/${name}.png` });
         delete wanted[name];
       }
+    }
+    if (i === 16) {
+      await page.tap('#open-settings');
+      await page.check('#show-strings');
+      await page.tap('#close-settings');
     }
     if (i === 24) {
       await page.setViewportSize({ width: 844, height: 390 });
@@ -59,6 +65,7 @@ async function listen() {
   await page.tap('#copy');
   console.log(await page.locator('#report').inputValue());
   await page.reload();
+  console.log('strings still shown after reload:', await page.locator('#strings').isVisible());
   console.log('A4 after reload:', await page.locator('#a4').inputValue());
   await browser.close();
 }

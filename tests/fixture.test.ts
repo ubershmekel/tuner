@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  centsBetween, median, noteName, PitchDetector, PitchStream, PitchTracker, tuneSettings, type TrackedPitch,
+  centsBetween, median, noteName, PitchDetector, PitchEngine, tuneSettings, type TrackedPitch,
 } from '../src/engine';
 import { readWav } from './wav';
 
@@ -45,14 +45,10 @@ describe.skipIf(!existsSync(fixture))('guitar recording, as Tune shows it', () =
   if (!existsSync(fixture)) return;
   const { samples, sampleRate } = readWav(readFileSync(fixture));
   const shown: TrackedPitch[] = [];
-  const stream = new PitchStream(sampleRate);
-  const tracker = new PitchTracker(tuneSettings);
+  const engine = new PitchEngine(sampleRate, tuneSettings);
   for (let i = 0; i < samples.length; i += 512) {
-    stream.push(samples.subarray(i, i + 512));
-    for (let r = stream.next(); r; r = stream.next()) {
-      const p = tracker.update(r);
-      if (p) shown.push(p);
-    }
+    engine.push(samples.subarray(i, i + 512));
+    for (let r = engine.next(); r; r = engine.next()) if (r.pitch) shown.push(r.pitch);
   }
 
   it.each(windows)('%s–%s s shows %s Hz within 1 cent and never another note', (from, to, hz) => {

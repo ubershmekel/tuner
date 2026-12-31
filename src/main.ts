@@ -1,5 +1,6 @@
 import { Mic } from './audio/mic';
-import { noteName, PitchTracker, tuneSettings, withSteadiness, type TrackedPitch } from './engine';
+import type { EngineSettings } from './audio/messages';
+import { noteName, tuneSettings, withSteadiness, type TrackedPitch } from './engine';
 import { Diagnostics } from './ui/diagnostics';
 import { PitchGraph, tuningOf } from './ui/pitch-graph';
 import { A4_MAX, A4_MIN, loadSettings, saveSettings } from './ui/settings';
@@ -10,7 +11,7 @@ const SILENCE_MS = 3000;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = loadSettings();
-const mic = new Mic();
+const mic = new Mic(engineSettings());
 const diagnostics = new Diagnostics(mic);
 const graph = new PitchGraph();
 const zoom = new Zoom();
@@ -19,7 +20,6 @@ const stringRow = new StringRow($('strings'));
 const dialog = $<HTMLDialogElement>('settings');
 const micCheck = $<HTMLDetailsElement>('mic-check');
 
-let tracker = newTracker();
 let pitch: TrackedPitch | null = null;
 let listening = false;
 let lastNonZero = 0;
@@ -30,8 +30,8 @@ let audioTime = 0;
 let arrivedAt = 0;
 let edge = 0;
 
-function newTracker(): PitchTracker {
-  return new PitchTracker(withSteadiness(tuneSettings, settings.steadiness), settings.a4);
+function engineSettings(): EngineSettings {
+  return { tracker: withSteadiness(tuneSettings, settings.steadiness), a4: settings.a4 };
 }
 
 mic.onStatus = (status) => {
@@ -48,7 +48,6 @@ mic.onStatus = (status) => {
     start.textContent = 'Restart';
     $('gate-text').textContent = status.reason;
   } else if (listening) {
-    tracker = newTracker();
     pitch = null;
     diagnostics.reset();
     offset = edge + (edge > 0 ? 0.5 : 0);
@@ -64,7 +63,7 @@ mic.onMessage = (m) => {
   if (m.level > -Infinity) lastNonZero = now;
   audioTime = m.time;
   arrivedAt = now;
-  pitch = tracker.update(m);
+  pitch = m.pitch;
   if (!pitch) return;
   graph.add({ ...pitch, time: pitch.time + offset });
   strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
@@ -85,6 +84,8 @@ function renderReadout(): void {
   const cents = Math.abs(Math.round(pitch.cents));
   const text = { low: `▼ ${cents} cents too low`, high: `▲ ${cents} cents too high`, good: '✓ In tune' }[tuning];
   if ($('direction').textContent !== text) $('direction').textContent = text;
+  const hz = `${pitch.hz.toFixed(1)} Hz`;
+  if ($('hz').textContent !== hz) $('hz').textContent = hz;
   $('tune').dataset['tuning'] = tuning;
 }
 
@@ -133,12 +134,14 @@ setInterval(() => {
 // Settings
 const a4Input = $<HTMLInputElement>('a4');
 const steadiness = $<HTMLInputElement>('steadiness');
+const showStrings = $<HTMLInputElement>('show-strings');
 
 function applySettings(): void {
   a4Input.value = String(settings.a4);
   steadiness.value = String(settings.steadiness);
-  tracker.a4 = settings.a4;
-  tracker.settings = withSteadiness(tuneSettings, settings.steadiness);
+  showStrings.checked = settings.showStrings;
+  $('strings').hidden = $('clear-ticks').hidden = !settings.showStrings;
+  mic.configure(engineSettings());
   saveSettings(settings);
 }
 
@@ -157,6 +160,10 @@ $('a4-up').addEventListener('click', () => setA4(settings.a4 + 1));
 a4Input.addEventListener('change', () => setA4(a4Input.valueAsNumber));
 steadiness.addEventListener('input', () => {
   settings.steadiness = steadiness.valueAsNumber;
+  applySettings();
+});
+showStrings.addEventListener('change', () => {
+  settings.showStrings = showStrings.checked;
   applySettings();
 });
 $('clear-ticks').addEventListener('click', () => strings.ticked.clear());

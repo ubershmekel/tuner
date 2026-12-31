@@ -1,5 +1,5 @@
 import workletUrl from './capture.worklet.ts?worker&url';
-import type { WorkerInit, WorkerMessage } from './messages';
+import type { EngineSettings, ToWorker, WorkerMessage } from './messages';
 
 export type MicStatus =
   | { state: 'idle' | 'starting' | 'listening' }
@@ -38,7 +38,7 @@ export class Mic {
   private listening = false;
   private lastSound = 0;
 
-  constructor() {
+  constructor(private settings: EngineSettings) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden || !this.session) return;
       // Phones suspend audio in the background. Try to resume; the stall check reports it if that fails.
@@ -47,6 +47,12 @@ export class Mic {
       void this.keepAwake(this.session);
     });
     setInterval(() => this.checkForStall(), 500);
+  }
+
+  /** Applies at once, without restarting the audio. */
+  configure(settings: EngineSettings): void {
+    this.settings = settings;
+    this.session?.worker?.postMessage({ type: 'settings', ...settings } satisfies ToWorker);
   }
 
   /** Must be called from a tap. */
@@ -91,7 +97,10 @@ export class Mic {
       const node = new AudioWorkletNode(context, 'capture', { numberOfInputs: 1, numberOfOutputs: 1 });
       const channel = new MessageChannel();
       node.port.postMessage(channel.port1, [channel.port1]);
-      worker.postMessage({ sampleRate: context.sampleRate, port: channel.port2 } satisfies WorkerInit, [channel.port2]);
+      worker.postMessage(
+        { type: 'start', sampleRate: context.sampleRate, port: channel.port2, ...this.settings } satisfies ToWorker,
+        [channel.port2],
+      );
       context.createMediaStreamSource(stream).connect(node);
       node.connect(context.destination); // Outputs silence. Some browsers skip nodes that lead nowhere.
 

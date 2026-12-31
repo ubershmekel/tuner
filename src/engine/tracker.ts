@@ -72,6 +72,16 @@ export class PitchTracker {
     this.a4 = a4;
   }
 
+  /** MIDI number of the locked note, or null before the first. */
+  get lockedNote(): number | null {
+    return this.note;
+  }
+
+  /** Distance from the locked note, or 0 before the first. */
+  centsFromNote(hz: number): number {
+    return this.note === null ? 0 : (69 + 12 * Math.log2(hz / this.a4) - this.note) * 100;
+  }
+
   /** Returns null until the first note is found. */
   update(r: StreamReading): TrackedPitch | null {
     const s = this.settings;
@@ -136,6 +146,6 @@ export class PitchTracker {
 }
 
 /** True for a move of close to an octave, a twelfth, two octaves and so on, up or down. */
-function isHarmonicJump(semitones: number): boolean {
+export function isHarmonicJump(semitones: number): boolean {
   return [2, 3, 4, 5].some((n) => Math.abs(Math.abs(semitones) - 12 * Math.log2(n)) < 0.7);
 }

@@ -1,3 +1,4 @@
+export * from './engine';
 export * from './notes';
 export * from './pitch-detector';
 export * from './spectrum';
