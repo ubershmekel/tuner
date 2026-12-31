@@ -1,7 +1,6 @@
-const MAX_HALF = 9;
 const EASE_SECONDS = 0.3;
 
-/** Chooses which notes the Follow and Measure graphs show: all of the trace if it fits, and always the newest pitch. */
+/** Fits the visible notes, easing in as older notes leave the graph. */
 export class NoteView {
   /** Fractional MIDI number at the middle, and semitones from there to the top. */
   centre = 57;
@@ -16,13 +15,17 @@ export class NoteView {
     this.half = minHalf;
   }
 
-  update(low: number, high: number, latest: number, dt: number): void {
-    const half = Math.min(MAX_HALF, Math.max(this.minHalf, (high - low) / 2 + this.margin));
-    const reach = half - this.margin;
-    const centre = Math.min(latest + reach, Math.max(latest - reach, (low + high) / 2));
+  update(low: number, high: number, dt: number): void {
+    const half = Math.max(this.minHalf, (high - low) / 2 + this.margin);
+    const centre = (low + high) / 2;
     const mix = this.started ? 1 - Math.exp(-dt / EASE_SECONDS) : 1;
     this.started = true;
-    this.centre += (centre - this.centre) * mix;
-    this.half += (half - this.half) * mix;
+    // Each edge can expand on its own when a new note arrives.
+    const bottom = this.centre - this.half;
+    const top = this.centre + this.half;
+    const from = Math.min(low - this.margin, bottom + (centre - half - bottom) * mix);
+    const to = Math.max(high + this.margin, top + (centre + half - top) * mix);
+    this.centre = (from + to) / 2;
+    this.half = (to - from) / 2;
   }
 }

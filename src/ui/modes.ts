@@ -24,14 +24,14 @@ export const modes: Record<ModeId, Mode> = {
     caption: 'Watch the pitch move',
     tracker: followSettings,
     prompt: 'Sing or play',
-    graphLabel: 'Pitch over time across notes, with the average of each held note.',
+    graphLabel: 'Pitch over time. Tap a yellow line for details about that held note.',
   },
   measure: {
     name: 'Measure',
     caption: 'Find out what this is',
     tracker: measureSettings,
     prompt: 'Hold a note',
-    graphLabel: 'Pitch over time across notes, with the average of each held note in Hz.',
+    graphLabel: 'Pitch over time. Tap a yellow line for details about that held note.',
   },
   spectrum: {
     name: 'Spectrum',

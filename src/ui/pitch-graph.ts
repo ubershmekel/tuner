@@ -1,7 +1,6 @@
 import { HeldNotes, noteName, type HeldNote } from '../engine';
 import { prepare } from './canvas';
 import type { NoteView } from './note-view';
-import { signed } from './text';
 import { IN_TUNE_CENTS, type Tuning } from './verdict';
 
 export interface GraphPoint {
@@ -36,11 +35,21 @@ const GUTTER = 46;
 /** Keeps a held note's label clear of the trace, but not of parts further away than LABEL_REACH. */
 const LABEL_GAP = 9;
 const LABEL_REACH = 45;
+const TAP_REACH = 14;
+const NOTE_STEPS = [1, 2, 3, 6, 12, 24];
 /** Sounds shorter than this do not move the view. */
 const BLIP_SECONDS = 0.15;
 const BACKGROUND = '#0d1217';
 
 const pitchOf = (p: GraphPoint): number => p.note + p.cents / 100;
+
+interface NoteBar {
+  held: HeldNote;
+  from: number;
+  to: number;
+  y: number;
+  label?: { x: number; right: number; y: number };
+}
 
 /**
  * Pitch over time, newest at the right. Tune draws it around a fixed centre line, so above centre is
@@ -50,6 +59,8 @@ const pitchOf = (p: GraphPoint): number => p.note + p.cents / 100;
 export class PitchGraph {
   /** Held notes, in graph time. */
   readonly held = new HeldNotes();
+  private readonly references = new WeakMap<HeldNote, number>();
+  private bars: NoteBar[] = [];
   private points: GraphPoint[] = [];
   private labelStep = 20;
   private live = false;
@@ -66,6 +77,14 @@ export class PitchGraph {
     return this.points.at(-1)?.time ?? 0;
   }
 
+  get audioOffset(): number {
+    return this.liveAt - this.end;
+  }
+
+  referenceOf(held: HeldNote): number {
+    return this.references.get(held) ?? 440;
+  }
+
   /** Graph times of the plucks. */
   get plucks(): number[] {
     return this.points.filter((p) => p.onset).map((p) => p.time);
@@ -76,7 +95,7 @@ export class PitchGraph {
     this.tuneFrom = this.end;
   }
 
-  add(point: GraphPoint): void {
+  add(point: GraphPoint, a4 = 440): void {
     this.live = point.live;
     if (point.onset) this.onsetAt = point.time;
     this.settled = point.settled !== false;
@@ -89,37 +108,64 @@ export class PitchGraph {
     this.onsetAt = -Infinity;
     this.liveAt = point.time;
     this.points.push({ ...point, time, onset });
-    if (point.heard) this.held.add(time + point.heard.time - point.time, point.heard.pitch);
+    if (point.heard) {
+      this.held.add(point.heard.time - this.audioOffset, point.heard.pitch);
+      const { holding } = this.held;
+      if (holding && !this.references.has(holding)) this.references.set(holding, a4);
+    }
     const oldest = time - SPAN_SECONDS - 1;
     while (this.points[0]!.time < oldest) this.points.shift();
     this.held.forgetBefore(oldest);
   }
 
   /**
-   * Lowest, highest and newest pitch on the graph as MIDI numbers, or null if it is empty.
+   * Pitch range of visible held notes and sustained stretches of the trace, as MIDI numbers.
    * Leaves out blips, so a knock or a rumble does not move the view.
    */
-  extent(): { low: number; high: number; latest: number } | null {
-    const visible = this.points.filter((p) => p.time >= this.end - SPAN_SECONDS);
+  extent(now = this.end): { low: number; high: number; latest: number } | null {
+    const oldest = now - SPAN_SECONDS;
     let low = Infinity;
     let high = -Infinity;
     let latest: number | null = null;
-    for (let from = 0; from < visible.length; ) {
+    for (let from = 0; from < this.points.length; ) {
       let to = from + 1;
-      while (to < visible.length && connected(visible[to - 1]!, visible[to]!)) to++;
-      const run = visible.slice(from, to);
+      while (to < this.points.length && connected(this.points[to - 1]!, this.points[to]!)) to++;
+      const run = this.points.slice(from, to);
       from = to;
       if (run.at(-1)!.time - run[0]!.time < BLIP_SECONDS) continue;
-      const pitches = run.map(pitchOf);
-      low = Math.min(low, ...pitches);
-      high = Math.max(high, ...pitches);
-      latest = pitches.at(-1)!;
+      for (const p of run) {
+        if (p.time < oldest) continue;
+        latest = pitchOf(p);
+        low = Math.min(low, latest);
+        high = Math.max(high, latest);
+      }
+    }
+    for (const held of this.held.notes) {
+      if (held.to < oldest) continue;
+      low = Math.min(low, held.pitch);
+      high = Math.max(high, held.pitch);
+      latest ??= held.pitch;
     }
     return latest === null ? null : { low, high, latest };
   }
 
+  /** The bar nearest the tap, or the bar whose label was tapped. */
+  noteAt(x: number, y: number): HeldNote | null {
+    let closest: NoteBar | undefined;
+    let distance = TAP_REACH;
+    for (const bar of this.bars) {
+      const off = Math.hypot(Math.max(bar.from - x, x - bar.to, 0), y - bar.y);
+      if (off > distance) continue;
+      closest = bar;
+      distance = off;
+    }
+    if (distance <= 4) return closest!.held;
+    const labelled = this.bars.find(({ label }) => label && x >= label.x && x <= label.right && y >= label.y - 14 && y <= label.y + 3);
+    return labelled?.held ?? closest?.held ?? null;
+  }
+
   /** Follow and Measure: the pitch across notes, with a bar at the average of each held note. */
-  drawNotes(canvas: HTMLCanvasElement, now: number, view: NoteView, labelOf: (held: HeldNote) => string = noteLabel): void {
+  drawNotes(canvas: HTMLCanvasElement, now: number, view: NoteView): void {
     const { g, w, h } = prepare(canvas);
     const right = w - GUTTER;
     const xOf = (time: number) => right - ((now - time) / SPAN_SECONDS) * right;
@@ -127,7 +173,9 @@ export class PitchGraph {
 
     g.font = '13px system-ui, sans-serif';
     g.textBaseline = 'middle';
-    for (let note = Math.ceil(view.centre - view.half); note <= view.centre + view.half; note++) {
+    const step = NOTE_STEPS.find((s) => (s * h) / (2 * view.half) >= 18) ?? NOTE_STEPS.at(-1)!;
+    const first = Math.ceil((view.centre - view.half) / step) * step;
+    for (let note = first; note <= view.centre + view.half; note += step) {
       const y = yOf(note);
       const { name, octave } = noteName(note);
       const natural = name.length === 1;
@@ -156,12 +204,14 @@ export class PitchGraph {
 
     g.font = '600 13px system-ui, sans-serif';
     g.textBaseline = 'alphabetic';
-    let clearOf = -Infinity;
+    this.bars = [];
     for (const held of this.held.notes) {
       const from = Math.max(0, xOf(held.from));
       const to = xOf(held.to);
       const y = yOf(held.pitch);
       if (to < 0 || y < 0 || y > h) continue;
+      const bar: NoteBar = { held, from, to, y };
+      this.bars.push(bar);
       g.strokeStyle = AVERAGE;
       g.lineWidth = 4;
       g.beginPath();
@@ -169,15 +219,19 @@ export class PitchGraph {
       g.lineTo(to, y);
       g.stroke();
       // Short notes close together have no room for every label.
-      const label = labelOf(held);
-      const x = Math.min(from, right - g.measureText(label).width - 12);
-      if (x < clearOf) continue;
-      clearOf = x + g.measureText(label).width + 8;
+      const { name, octave } = noteName(held.note);
+      const hz = this.referenceOf(held) * 2 ** ((held.pitch - 69) / 12);
+      const label = `${name}${octave} · ${hz.toFixed(1)} Hz`;
+      const width = g.measureText(label).width;
+      const x = Math.max(4, Math.min(from, right - width - 4));
+      const end = x + width;
       // Just above the trace where the label goes, or just below it near the top of the graph.
-      const under = visible.filter((p) => xOf(p.time) > x - 4 && xOf(p.time) < clearOf).map((p) => yOf(pitchOf(p)));
+      const under = visible.filter((p) => xOf(p.time) > x - 4 && xOf(p.time) < end + 4).map((p) => yOf(pitchOf(p)));
       const near = under.filter((v) => Math.abs(v - y) < LABEL_REACH);
       const above = Math.min(y, ...near) - LABEL_GAP;
-      const labelY = above > 14 ? above : Math.max(y, ...near) + LABEL_GAP + 10;
+      const labelY = Math.min(h - 4, above > 14 ? above : Math.max(y, ...near) + LABEL_GAP + 10);
+      if (this.bars.some(({ label }) => label && Math.abs(label.y - labelY) < 17 && x < label.right + 8 && end + 8 > label.x)) continue;
+      bar.label = { x, right: end, y: labelY };
       g.strokeStyle = BACKGROUND;
       g.strokeText(label, x, labelY);
       g.fillStyle = AVERAGE;
@@ -292,11 +346,6 @@ export class PitchGraph {
     g.fillText('0', right + 14, h / 2);
     g.textBaseline = 'alphabetic';
   }
-}
-
-function noteLabel(held: HeldNote): string {
-  const { name, octave } = noteName(held.note);
-  return `${name}${octave} ${signed((held.pitch - held.note) * 100)}`;
 }
 
 /** The newest pitch, dimmed when it is only being held. */

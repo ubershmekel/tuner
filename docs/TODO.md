@@ -4,11 +4,11 @@
 - Mic test page. The owner compared its pitch with another tuner app and they agreed. It now lives in Settings → Mic check.
 - Pitch engine and its tests.
 - Tune mode, with Hz and an optional string row.
-- Follow mode, and the mode picker with captions. The owner says it is done.
+- Follow mode and the mode picker with captions. Follow and Measure label held notes with name and Hz, and keep visible held notes in frame across wide pitch jumps.
 - Publishing to https://ubershmekel.github.io/tuner/ on every push to `main`.
 
-- Measure mode: averages a held sound, and Capture keeps its pitch, spread and overtones in a list that survives a reload. The owner has not tried it yet.
-- Spectrum mode: named peaks, marks at exact multiples, freeze, peak hold, tap a peak, and a capture laid over the live sound. The owner has not tried it yet.
+- Measure mode: averages a held sound. Tapping a yellow line in Follow or Measure shows that sound's pitch, spread and overtones, with levels in dBFS and relative to the strongest peak.
+- Spectrum mode: named peaks, marks at exact multiples, freeze, peak hold, tap a peak, and compare with a sound saved from note details. Saved sounds survive a reload.
 - New Tune engine and display. All 53 notes in the three recordings are right, each within 0.22 s. The score went from 5.82 to 0.71 (`npm run score`, lower is better). The owner has not tried it yet.
 
 ## Next

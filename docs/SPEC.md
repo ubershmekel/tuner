@@ -39,7 +39,7 @@ Named after the goal, not the instrument. Show the caption in the mode picker.
 |---|---|---|
 | Tune | Get to a note | Very steady. Locks to the nearest note |
 | Follow | Watch the pitch move | Light smoothing so vibrato and slides survive. Scrolls across notes. Shows the average of each held note |
-| Measure | Find out what this is | Averages a held sound. Capture gives the mean pitch, spread and strongest overtones. Keeps a list of captures to compare |
+| Measure | Find out what this is | Averages a held sound and shows its pitch spread. Tap its yellow line for the fundamental and overtone levels |
 | Spectrum | See the overtones | Live spectrum, described below |
 
 Tune, Follow and Measure share one graph and differ in how it reacts.
@@ -56,12 +56,14 @@ Tune, Follow and Measure share one graph and differ in how it reacts.
 - **Update:** Tune shows Hz too.
 - **Update:** the letter, verdict, Hz and graph all show the same value in the same frame, with no crossfade. They are neutral while a note settles. Green starts within ±2 cents and ends past ±3.
 - **Update:** the graph scrolls slowly, and pauses while no note is sounding.
+- **Update:** in Follow and Measure, each labeled yellow line shows the note name and Hz. Tap the line to inspect that sound's mean pitch, duration, spread, fundamental and overtones. The view fits held notes and sustained traces across the visible time window, even across a wide pitch jump.
+- **Update:** note details give both recorded levels in dBFS and relative levels. The strongest detected peak is 0 dB relative to itself. Note details can also save a sound for comparison in Spectrum.
 
 ## Spectrum mode
 - Logarithmic frequency axis, about 50 Hz to 8 kHz, level in dB. Longer FFT window than the pitch detector (around 16384 samples).
 - Label the strongest peaks with Hz, note and cents.
 - Mark where exact multiples of the detected fundamental would fall, to show how far real overtones stray. Find peaks independently; don't assume they are harmonic.
-- Freeze, peak hold, tap a peak for details, and overlay a saved capture to compare two horns.
+- Freeze, peak hold, tap a peak for details, and overlay a saved sound to compare two horns.
 - Say in the UI that levels are relative, because the mic and browser affect them.
 
 ## Layout

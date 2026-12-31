@@ -30,7 +30,11 @@ const KEEP_SECONDS = 1.5;
 const TAIL_SECONDS = 0.2;
 
 const toMidi = (hz: number) => 69 + 12 * Math.log2(hz / 440);
-const toHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+export function measureHeldNote({ pitch, from, to, averaged }: HeldNote, a4 = 440): Measurement {
+  const spread = averaged.length > 0 ? (quantile(averaged, 0.95) - quantile(averaged, 0.05)) / 2 : 0;
+  return { hz: a4 * 2 ** ((pitch - 69) / 12), spreadCents: spread * 100, seconds: to - from };
+}
 
 /**
  * Averages the pitch and the spectrum of a held sound. Keeps the last one after it ends, so there is
@@ -39,6 +43,9 @@ const toHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 export class SoundMeter {
   private held = new HeldNotes();
   private note: HeldNote | null = null;
+  /** Added to a graph time to get the corresponding audio time for this note. */
+  private audioOffset = 0;
+  private readonly past = new WeakMap<HeldNote, Spectrum>();
   private recent: Slice[] = [];
   /** Power per bin, summed over the spectra that lie inside the note. */
   private sum = new Float64Array(0);
@@ -61,46 +68,61 @@ export class SoundMeter {
   }
 
   get measurement(): Measurement | null {
-    if (!this.note) return null;
-    const { pitch, from, to, averaged } = this.note;
-    const spread = averaged.length > 0 ? (quantile(averaged, 0.95) - quantile(averaged, 0.05)) / 2 : 0;
-    return { hz: toHz(pitch), spreadCents: spread * 100, seconds: to - from };
+    return this.note && measureHeldNote(this.note);
   }
 
   /** Average spectrum of the measured sound up to 8 kHz, or null if there is none yet. */
-  spectrum(): Spectrum | null {
-    if (!this.note) return null;
+  spectrum(note = this.note): Spectrum | null {
+    if (!note) return null;
+    if (note !== this.note) return this.past.get(note) ?? null;
     const power = this.count > 0 ? this.sum.map((p) => p / this.count) : null;
     const db = power ? power.map((p) => 10 * Math.log10(p)) : this.nearest?.db;
-    return db ? { db: db.slice(0, Math.ceil(SPECTRUM_HIGH_HZ / this.binHz) + 1), binHz: this.binHz } : null;
+    const binHz = power ? this.binHz : this.nearest?.binHz;
+    return db && binHz ? { db: db.slice(0, Math.ceil(SPECTRUM_HIGH_HZ / binHz) + 1), binHz } : null;
   }
 
   addPitch(time: number, hz: number): void {
     this.held.add(time, toMidi(hz));
     this.held.forgetBefore(time - KEEP_SECONDS);
-    const { holding } = this.held;
-    if (!holding || holding === this.note) return;
-    this.note = holding;
+    this.track(this.held.holding, 0);
+  }
+
+  /** Uses the same held note as the graph, so its details stay with the line that was tapped. */
+  track(note: HeldNote | null, audioOffset: number): void {
+    if (!note || note === this.note) return;
+    const spectrum = this.spectrum();
+    if (this.note && spectrum) this.past.set(this.note, spectrum);
+    this.note = note;
+    this.audioOffset = audioOffset;
     this.closed = false;
     this.count = 0;
     this.countedTo = -Infinity;
     this.nearest = null;
+    this.updateSpectrum();
   }
 
   /** `time` is the end of the audio the spectrum covers, which is `seconds` long. */
   addSpectrum(time: number, seconds: number, db: Float32Array, binHz: number): void {
-    this.binHz = binHz;
     this.recent.push({ db, binHz, from: time - seconds, to: time });
     while (this.recent[0]!.to < time - KEEP_SECONDS) this.recent.shift();
+    this.updateSpectrum();
+  }
+
+  private updateSpectrum(): void {
     const { note } = this;
     if (!note || this.closed) return;
-    const middle = (s: { from: number; to: number }) => (s.from + s.to) / 2;
-    const miss = (s: Slice) => Math.abs(middle(s) - middle(note));
+    const from = note.from + this.audioOffset;
+    const to = note.to + this.audioOffset;
+    const miss = (s: Slice) => Math.abs((s.from + s.to - from - to) / 2);
     for (const s of this.recent) {
+      if (s.to < from || s.from > to) continue;
       if (!this.nearest || miss(s) < miss(this.nearest)) this.nearest = s;
-      if (s.to <= this.countedTo || s.from < note.from || s.to > note.to - TAIL_SECONDS) continue;
-      if (this.count === 0) this.sum = new Float64Array(db.length);
-      for (let k = 0; k < db.length; k++) this.sum[k]! += 10 ** (s.db[k]! / 10);
+      if (s.to <= this.countedTo || s.from < from || s.to > to - TAIL_SECONDS) continue;
+      if (this.count === 0) {
+        this.binHz = s.binHz;
+        this.sum = new Float64Array(s.db.length);
+      }
+      for (let k = 0; k < s.db.length; k++) this.sum[k]! += 10 ** (s.db[k]! / 10);
       this.count++;
       this.countedTo = s.to;
     }

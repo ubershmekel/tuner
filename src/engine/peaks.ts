@@ -116,13 +116,19 @@ const FAINT_DB = 30;
  */
 export function fundamentalIn(peaks: readonly Peak[], pitchHz: number): number {
   const top = Math.max(...peaks.map((p) => p.db));
+  return fundamentalPeak(peaks.filter((p) => p.db > top - FAINT_DB), pitchHz)?.hz ?? pitchHz;
+}
+
+/** The detected peak closest to the fundamental, if there is one. */
+export function fundamentalPeak(peaks: readonly Peak[], pitchHz: number): Peak | null {
   const off = (p: Peak) => Math.abs(centsBetween(p.hz, pitchHz));
-  const near = peaks.filter((p) => off(p) < SAME_CENTS && p.db > top - FAINT_DB);
-  return near.length > 0 ? near.reduce((a, b) => (off(b) < off(a) ? b : a)).hz : pitchHz;
+  const near = peaks.filter((p) => off(p) < SAME_CENTS);
+  return near.length > 0 ? near.reduce((a, b) => (off(b) < off(a) ? b : a)) : null;
 }
 
 export interface Overtone {
   hz: number;
+  db: number;
   /** Times the fundamental. A whole number would be exactly harmonic. */
   ratio: number;
   /** Level compared with the strongest peak, which may be the fundamental. */
@@ -134,5 +140,5 @@ export function strongestOvertones(peaks: readonly Peak[], pitchHz: number, coun
   const fundamental = fundamentalIn(peaks, pitchHz);
   const above = peaks.filter((p) => centsBetween(p.hz, fundamental) > SAME_CENTS);
   const top = Math.max(...peaks.map((p) => p.db));
-  return strongest(above, count).map((p) => ({ hz: p.hz, ratio: p.hz / fundamental, relativeDb: p.db - top }));
+  return strongest(above, count).map((p) => ({ ...p, ratio: p.hz / fundamental, relativeDb: p.db - top }));
 }

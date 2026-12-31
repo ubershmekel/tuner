@@ -8,13 +8,13 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
 
 - **Four modes.**
   - *Tune* gets you to a note.
-  - *Follow* shows your pitch moving across notes, for singing, slides and vibrato, and averages each note you hold.
-  - *Measure* tells you what a sound is: its average pitch, how much it varies and its strongest overtones. Capture sounds to compare them.
-  - *Spectrum* shows the overtones live, names the strongest, and marks where exact multiples of the pitch would fall. Freeze it, hold the peaks, or lay a capture over it.
+  - *Follow* shows your pitch moving across notes, for singing, slides and vibrato. It zooms to fit the recent held notes and sustained pitch trace.
+  - *Measure* looks more closely at how steady a sound is. In Follow and Measure, yellow lines show the average pitch with its note name and frequency. Tap one for its duration, pitch variation and overtone levels.
+  - *Spectrum* shows the overtones live, names the strongest, and marks where exact multiples of the pitch would fall. Freeze it, hold the peaks, or compare with a sound saved from note details.
 - **Finds the note by itself.** There is no need to pick a string, and it works for any note on a piano.
 - **Shows pitch over time.** The graph zooms in as you get close. Blue is too low, red is too high, and green is within 2 cents. Once green, it stays green until 3 cents off.
 - **Holds still unless you turn the peg.** In Tune, the reading ignores the wobble of a pluck and the fade of a string.
-- **Keeps audio on your device.** No sound is recorded or uploaded. Captures are stored only in your browser.
+- **Keeps audio on your device.** No sound is recorded or uploaded. Saved measurements and spectra are stored only in your browser.
 
 Settings has the A4 reference (400 to 480 Hz), how steady the reading is, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
 

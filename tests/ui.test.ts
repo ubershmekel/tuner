@@ -80,20 +80,17 @@ it('scrolls the graph only while a note sounds', () => {
   expect(graph.end).toBeCloseTo(1.5);
 });
 
-it('shows the whole trace in Follow, and the newest pitch when it does not fit', () => {
+it('widens immediately to show both ends of a wide leap and zooms in after the old note leaves', () => {
   const view = new NoteView();
-  const settle = (low: number, high: number, latest: number) => {
-    for (let i = 0; i < 300; i++) view.update(low, high, latest, 1 / 60);
-    return [view.centre - view.half, view.centre + view.half] as const;
-  };
-  const [bottom, top] = settle(57, 69, 57);
-  expect(bottom).toBeLessThan(57);
-  expect(top).toBeGreaterThan(69);
-  for (const latest of [40, 80]) {
-    const [from, to] = settle(40, 80, latest);
-    expect(from).toBeLessThan(latest - 1);
-    expect(to).toBeGreaterThan(latest + 1);
+  view.update(40, 40, 1 / 60);
+  for (let i = 0; i < 90; i++) {
+    view.update(40, 80, 1 / 60);
+    expect(view.centre - view.half).toBeLessThan(39);
+    expect(view.centre + view.half).toBeGreaterThan(81);
   }
+  for (let i = 0; i < 300; i++) view.update(80, 80, 1 / 60);
+  expect(view.centre).toBeCloseTo(80);
+  expect(view.half).toBeCloseTo(4);
 });
 
 it('does not move the Follow view for a blip', () => {

@@ -101,6 +101,19 @@ describe('peaks', () => {
 });
 
 describe('measuring', () => {
+  it('retains the spectrum for each graph note across compressed gaps and microphone restarts', () => {
+    const meter = new SoundMeter();
+    const first = { from: 1, to: 2, pitch: 57, note: 57, averaged: [] };
+    const second = { from: 2.25, to: 3.25, pitch: 81, note: 81, averaged: [] };
+    meter.track(first, 7);
+    meter.addSpectrum(8.6, 0.34, Float32Array.of(-30, -15), 3);
+    meter.restart();
+    meter.addSpectrum(0.6, 0.34, Float32Array.of(-10, -20), 2.7);
+    meter.track(second, -2.25);
+    expect(meter.spectrum(first)).toEqual({ db: Float64Array.of(-30, -15), binHz: 3 });
+    expect(meter.spectrum(second)).toEqual({ db: Float64Array.of(-10, -20), binHz: 2.7 });
+  });
+
   it('gives the pitch, length and overtones of a held sound', () => {
     const rate = 48000;
     const hz = 223.5;

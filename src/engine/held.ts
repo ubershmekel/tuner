@@ -113,7 +113,8 @@ export class HeldNotes {
     this.current!.averaged.push(r.pitch);
   }
 
-  private release(): void {
+  /** Ends the current note without clearing the history. */
+  release(): void {
     this.current = null;
     this.recent = [];
     this.raw = [];

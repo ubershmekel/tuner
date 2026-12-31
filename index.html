@@ -37,32 +37,40 @@
 
       <footer>
         <ul id="strings" aria-label="Guitar strings, ticked once in tune"></ul>
-        <div id="measure-controls" class="controls" hidden>
-          <button id="capture" type="button" disabled>Capture</button>
-          <button id="open-captures" class="secondary" type="button" aria-haspopup="dialog">Saved</button>
-        </div>
+        <p id="held-note-hint" class="hint" hidden>Tap a yellow line for note details.</p>
         <div id="spectrum-controls" hidden>
           <p id="peak-detail"><span></span><span></span></p>
           <p id="legend" hidden><span class="live">Live</span><span class="saved"></span></p>
           <div class="controls">
             <button id="freeze" class="secondary" type="button" aria-pressed="false">Freeze</button>
             <button id="peak-hold" class="secondary" type="button" aria-pressed="false">Peak hold</button>
-            <select id="overlay" aria-label="Compare with a saved capture"></select>
+            <select id="overlay" aria-label="Compare with a saved sound"></select>
           </div>
-          <p class="hint">Dashed lines are exact multiples of the pitch. Levels are relative: the mic and browser affect them.</p>
+          <div id="spectrum-footer">
+            <p class="hint">Dashed lines are exact multiples of the pitch. Levels are relative: the mic and browser affect them.</p>
+            <button id="open-captures" class="secondary" type="button" aria-haspopup="dialog">Saved</button>
+          </div>
         </div>
       </footer>
     </main>
 
     <dialog id="modes" aria-label="Mode"></dialog>
 
+    <dialog id="note-details" class="sheet" aria-labelledby="note-details-title">
+      <header>
+        <h1 id="note-details-title">Note details</h1>
+        <button id="close-note-details" class="secondary" type="button" autofocus>Done</button>
+      </header>
+      <div id="note-detail-body"></div>
+      <button id="save-note" class="secondary" type="button" hidden>Save for Spectrum</button>
+    </dialog>
+
     <dialog id="captures" class="sheet" aria-labelledby="captures-title">
       <header>
-        <h1 id="captures-title">Captures</h1>
+        <h1 id="captures-title">Saved sounds</h1>
         <button id="close-captures" class="secondary" type="button">Done</button>
       </header>
       <div id="capture-list"></div>
-      <p class="hint">×2 is exactly twice the lowest pitch. Levels are relative to the strongest part of each sound, because the mic and browser affect them.</p>
     </dialog>
 
     <dialog id="settings" class="sheet" aria-labelledby="settings-title">

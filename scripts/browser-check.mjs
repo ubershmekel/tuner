@@ -1,5 +1,6 @@
 // Drives the page in the installed Chrome at phone size, with a WAV file as the microphone.
 // Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav] [wav for Follow, Measure and Spectrum]
+import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -115,6 +116,15 @@ async function follow() {
   await page.waitForTimeout(200);
   console.log('follow prompt:', await text(page, 'direction'));
   await page.tap('#start');
+  await page.evaluate(() => {
+    window.followOverflow = 0;
+    const check = () => {
+      const root = document.documentElement;
+      window.followOverflow = Math.max(window.followOverflow, root.scrollWidth - root.clientWidth);
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
   for (let i = 1; i <= 23; i++) {
     await page.waitForTimeout(1000);
     console.log(`follow ${i}s: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`);
@@ -123,6 +133,7 @@ async function follow() {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/follow-landscape.png` });
+  assert.equal(await page.evaluate(() => window.followOverflow), 0, 'Follow should fit the viewport on every frame');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.tap('#open-modes');
   await page.tap('#modes [data-mode=tune]');
@@ -136,6 +147,45 @@ async function follow() {
   await browser.close();
 }
 
+/** Use the painted yellow bars so the browser check also covers canvas hit testing. */
+function yellowLines(minimum) {
+  const canvas = document.querySelector('#graph');
+  const { width, height } = canvas;
+  const { x, y } = canvas.getBoundingClientRect();
+  const scale = devicePixelRatio;
+  const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+  const yellow = (col, row) => {
+    const i = (row * width + col) * 4;
+    return data[i] === 242 && data[i + 1] === 184 && data[i + 2] === 75 && data[i + 3] === 255;
+  };
+  const bars = [];
+  const above = Math.round(scale);
+  for (let row = above; row < height; row += above) {
+    let start = -1;
+    for (let col = 0; col <= width; col++) {
+      if (col < width && yellow(col, row) && yellow(col, row - above)) {
+        if (start < 0) start = col;
+      } else if (start >= 0) {
+        if (col - start >= 6 * scale) {
+          const middle = x + (start + col) / (2 * scale);
+          const tapY = y + row / scale;
+          if (!bars.some((bar) => Math.abs(bar.x - middle) < 3 && Math.abs(bar.y - tapY) < 4)) bars.push({ x: middle, y: tapY });
+        }
+        start = -1;
+      }
+    }
+  }
+  return bars.length >= minimum && bars.sort((a, b) => a.x - b.x);
+}
+
+async function tapHeldNote(page, index = 0, minimum = 1) {
+  const bars = await (await page.waitForFunction(yellowLines, minimum, { polling: 100 })).jsonValue();
+  const { x, y } = bars.at(index);
+  await page.touchscreen.tap(x, y);
+  await page.locator('#note-details').waitFor({ state: 'visible' });
+  return text(page, 'note-detail-body');
+}
+
 async function measure() {
   const { browser, page } = await open('measure', [
     '--use-fake-device-for-media-stream',
@@ -144,33 +194,34 @@ async function measure() {
   ]);
   await page.tap('#open-modes');
   await page.tap('#modes [data-mode=measure]');
-  console.log('nothing to capture yet:', await page.locator('#capture').isDisabled());
   await page.tap('#start');
-  let saved = 0;
-  for (let i = 1; i <= 44; i++) {
-    await page.waitForTimeout(500);
-    const button = await text(page, 'capture');
-    if (i % 2 === 0) console.log(`measure ${i / 2}s: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} | ${await text(page, 'hz')} | ${button}`);
-    if (i % 12 === 0) await page.screenshot({ path: `${shots}/measure-${i / 2}.png` });
-    if (saved < 3 && button.startsWith('Capture ')) {
-      await page.tap('#capture');
-      if (++saved === 1) await page.screenshot({ path: `${shots}/measure-saved.png` });
-    }
-  }
+  await page.waitForFunction(yellowLines, 2, { polling: 250 });
+  await page.screenshot({ path: `${shots}/measure.png` });
+  const old = await tapHeldNote(page, 0, 2);
+  assert.match(old, /Fundamental/);
+  assert.match(old, /Strongest\s+[\d.]+ Hz\s+[+−\d.]+\s+0\.0 dB/);
+  await page.screenshot({ path: `${shots}/note-details.png` });
+  await page.tap('#save-note');
+  await page.tap('#close-note-details');
+  const newest = await tapHeldNote(page, -1, 2);
+  assert.notEqual(old.split('\n')[0], newest.split('\n')[0], 'Each line must show the measurement for that sound');
+  await page.tap('#close-note-details');
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/measure-landscape.png` });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.tap('#open-modes');
+  await page.tap('#modes [data-mode=spectrum]');
   await page.tap('#open-captures');
+  assert.equal(await page.locator('#capture-list input').count(), 1);
   await page.fill('#capture-list input >> nth=0', 'Long horn');
   await page.screenshot({ path: `${shots}/captures.png` });
-  await page.tap('#capture-list button >> nth=1');
-  await page.tap('#capture-list button >> nth=1');
+  await page.tap('#capture-list button');
+  await page.tap('#capture-list button');
   await page.tap('#close-captures');
   await page.reload();
-  console.log('captures after deleting one of three and reloading:', await text(page, 'open-captures'));
-  await page.tap('#open-captures');
-  console.log('first one is named:', await page.locator('#capture-list input').first().inputValue());
+  assert.equal(await text(page, 'open-captures'), 'Saved (0)');
   await browser.close();
 }
 
@@ -191,8 +242,9 @@ async function spectrum() {
   await pick('measure');
   await page.tap('#start');
   const started = Date.now();
-  await page.waitForFunction(() => document.querySelector('#capture').textContent.startsWith('Capture '), null, { polling: 50 });
-  await page.tap('#capture');
+  await tapHeldNote(page);
+  await page.tap('#save-note');
+  await page.tap('#close-note-details');
   await pick('spectrum');
   // The horn is steady about here, so the picture shows what a held note looks like.
   await page.waitForTimeout(12_450 - (Date.now() - started));
