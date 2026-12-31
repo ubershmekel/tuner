@@ -1,0 +1,102 @@
+// Drives the page in the installed Chrome at phone size, with a WAV file as the microphone.
+// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav]
+import { resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const [url, shots, wav = 'raw-local/guitar-fixture.wav'] = process.argv.slice(2);
+if (!url || !shots) throw new Error('Usage: browser-check.mjs <url> <screenshot folder> [wav]');
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ignoreHTTPSErrors: true };
+const text = (page, id) => page.locator(`#${id}`).innerText();
+
+async function open(name, args, options = {}) {
+  const browser = await chromium.launch({ channel: 'chrome', args });
+  const context = await browser.newContext({ ...phone, ...options });
+  const page = await context.newPage();
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(`${name} console: ${m.text()}`));
+  page.on('pageerror', (e) => console.log(`${name} PAGE ERROR: ${e}`));
+  page.on('request', (r) => new URL(r.url()).origin !== new URL(url).origin && !/^(data|blob):/.test(r.url()) && console.log(`${name} OUTSIDE REQUEST: ${r.url()}`));
+  await page.goto(url);
+  return { browser, page };
+}
+
+async function listen() {
+  const { browser, page } = await open('listen', [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(wav)}`,
+  ]);
+  await page.screenshot({ path: `${shots}/idle.png` });
+  await page.tap('#start');
+  const line = async () => `${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')}`;
+  const wanted = { low: /too low/, high: /too high/, good: /In tune/ };
+  for (let i = 1; i <= 66; i++) {
+    await page.waitForTimeout(500);
+    const now = await line();
+    if (i % 2 === 0) console.log(`listen ${i / 2}s: ${now}`);
+    for (const [name, pattern] of Object.entries(wanted)) {
+      if (i > 5 && pattern.test(now)) {
+        await page.screenshot({ path: `${shots}/${name}.png` });
+        delete wanted[name];
+      }
+    }
+    if (i === 24) {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${shots}/landscape.png` });
+      console.log('still listening after rotating:', await page.locator('#gate').isHidden());
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+  }
+  await page.screenshot({ path: `${shots}/end.png` });
+  console.log('ticked:', (await page.locator('#strings .done').allInnerTexts()).join(' ').replace(/\s+/g, ' '));
+  await page.tap('#open-settings');
+  await page.tap('#a4-up');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${shots}/settings.png` });
+  await page.tap('#mic-check summary');
+  await page.waitForTimeout(600);
+  await page.locator('#mic-check').screenshot({ path: `${shots}/mic-check.png` });
+  await page.tap('#copy');
+  console.log(await page.locator('#report').inputValue());
+  await page.reload();
+  console.log('A4 after reload:', await page.locator('#a4').inputValue());
+  await browser.close();
+}
+
+async function denied() {
+  const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
+  await page.tap('#start');
+  await page.waitForTimeout(1500);
+  console.log('denied:', await text(page, 'gate-text'), '|', await text(page, 'start'));
+  await browser.close();
+}
+
+/** Suspends the audio with no way to resume, like a phone call would, then taps Restart. */
+async function interrupted() {
+  const { browser, page } = await open('interrupted', ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
+  await page.evaluate(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor() {
+        super();
+        window.lastContext = this;
+      }
+    };
+  });
+  await page.tap('#start');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    window.lastContext.resume = async () => {};
+    return window.lastContext.suspend();
+  });
+  await page.waitForTimeout(3500);
+  console.log('interrupted:', await text(page, 'gate-text'), '|', await text(page, 'start'));
+  await page.tap('#start');
+  await page.waitForTimeout(1500);
+  console.log('listening after Restart:', await page.locator('#gate').isHidden());
+  await browser.close();
+}
+
+const results = await Promise.allSettled([listen(), denied(), interrupted()]);
+for (const r of results) if (r.status === 'rejected') console.error(r.reason);
+if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;

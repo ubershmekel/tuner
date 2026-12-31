@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0d1217" />
+    <link rel="icon" href="data:," />
+    <title>Tuner</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="tune" data-tuning="none">
+      <button id="open-settings" class="icon" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" />
+        </svg>
+      </button>
+
+      <section id="readout" class="stale">
+        <div id="note"></div>
+        <div id="direction">Play a note</div>
+      </section>
+
+      <section id="graph-area">
+        <canvas id="graph" role="img" aria-label="Pitch over time. Above the centre line is too high, below is too low."></canvas>
+        <div id="gate">
+          <p id="gate-text" role="status">Audio stays on this device.</p>
+          <button id="start" type="button">Start listening</button>
+        </div>
+      </section>
+
+      <footer>
+        <ul id="strings" aria-label="Guitar strings, ticked once in tune"></ul>
+      </footer>
+    </main>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <header>
+        <h1 id="settings-title">Settings</h1>
+        <button id="close-settings" class="secondary" type="button">Done</button>
+      </header>
+
+      <label for="a4">A4 reference</label>
+      <div class="stepper">
+        <button id="a4-down" class="secondary" type="button" aria-label="Lower A4 by 1 Hz">−</button>
+        <span><input id="a4" type="number" inputmode="decimal" min="400" max="480" step="any" /> Hz</span>
+        <button id="a4-up" class="secondary" type="button" aria-label="Raise A4 by 1 Hz">+</button>
+      </div>
+
+      <label for="steadiness">Steadiness</label>
+      <input id="steadiness" type="range" min="0" max="100" step="5" />
+      <div class="ends"><span>Quicker</span><span>Steadier</span></div>
+
+      <button id="clear-ticks" class="secondary" type="button">Clear string ticks</button>
+
+      <h2>Performance</h2>
+      <dl id="performance"></dl>
+
+      <details id="mic-check">
+        <summary>Mic check</summary>
+        <h2>Spectrum</h2>
+        <canvas id="spectrum" role="img" aria-label="Live spectrum, 50 Hz to 8 kHz"></canvas>
+        <p class="hint">Levels are relative. The mic and browser affect them. The dashed line is the detected pitch.</p>
+        <h2>Level, last 10 seconds</h2>
+        <canvas id="levels" role="img" aria-label="Sound level over the last ten seconds"></canvas>
+        <p class="hint">Let a note ring out. It should fade smoothly, not drop suddenly or swell.</p>
+        <h2>Details</h2>
+        <dl id="mic-details"></dl>
+        <button id="copy" type="button" class="secondary">Copy report</button>
+        <textarea id="report" readonly hidden rows="14" aria-label="Report"></textarea>
+      </details>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
