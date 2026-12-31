@@ -102,5 +102,8 @@ summary { margin-top: 1.5rem; padding: 0.75rem 0; font-weight: 600; cursor: poin
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0; font-size: 0.9375rem; }
 dt { color: var(--dim); }
 dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#about { display: flex; align-items: center; gap: 1rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+#about strong { display: block; }
+#about a { display: inline-block; padding: 0.4rem 0; color: var(--low); }
 #copy { width: 100%; margin-top: 1.25rem; }
 textarea { width: 100%; margin-top: 0.75rem; background: none; color: var(--text); border: 1px solid var(--line); font: 0.875rem/1.4 ui-monospace, monospace; }

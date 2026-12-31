@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0d1217" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Tuner</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -73,6 +74,14 @@
         <button id="copy" type="button" class="secondary">Copy report</button>
         <textarea id="report" readonly hidden rows="14" aria-label="Report"></textarea>
       </details>
+
+      <footer id="about">
+        <img src="/favicon.svg" width="48" height="48" alt="" />
+        <div>
+          <strong>Tuner</strong>
+          <a href="https://github.com/ubershmekel/tuner" target="_blank" rel="noopener">Source code on GitHub</a>
+        </div>
+      </footer>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
