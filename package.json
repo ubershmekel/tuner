@@ -9,11 +9,13 @@
     "build": "tsc && vite build",
     "phone": "npm run build && vite preview --mode phone",
     "test": "vitest run",
-    "check:browser": "node scripts/browser-check.mjs"
+    "check:browser": "node scripts/browser-check.mjs",
+    "cut-clips": "node scripts/cut-clips.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@wasm-audio-decoders/flac": "^0.2.12",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

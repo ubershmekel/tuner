@@ -16,6 +16,7 @@
 5. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
 ## Open questions for the owner
+- Commit the 16 short clips in `raw-local/flac` (2 MB)? Then GitHub would test real guitar sound before publishing. Listen to them for voices first. To add them: `git add -f raw-local/flac`.
 - A pitch sitting at 2 cents off flickers between green and blue or red on the graph. It follows the exact ±2 rule. Add a little slack?
 
 ## Not tested on a real phone

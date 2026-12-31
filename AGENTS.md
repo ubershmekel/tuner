@@ -31,6 +31,8 @@ It takes about 40 seconds and uses `raw-local/guitar-fixture.wav` as the microph
 
 When the owner adds a recording to `raw-local`, list it in [tests/clips.ts](tests/clips.ts) with what it should show. Every clip gets the shared checks: right notes, shown quickly, held steady.
 
+`npm run cut-clips` cuts short FLAC clips, listed in the same file, into `raw-local/flac`. The owner has not decided whether to commit them, so do not. If they say yes, `git add -f raw-local/flac` is all it takes: the tests already look there.
+
 ## Pitch graph
 
 - `SPAN_SECONDS` in [pitch-graph.ts](src/ui/pitch-graph.ts) sets the scroll speed: more seconds across is slower.

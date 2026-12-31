@@ -1,6 +1,7 @@
 /**
- * Every recording in raw-local and what the tuner must do with it. clips.test.ts runs them all.
+ * Every recording in raw-local and what the tuner must do with it. clip-checks.ts has the checks.
  * To add one, convert it with `ffmpeg -i x.mp4 -ac 1 -c:a pcm_s16le x.wav` and list it here.
+ * Then add a cut below for the part that matters, and run `npm run cut-clips`.
  * All times are seconds into the recording.
  */
 export interface Clip {
@@ -75,3 +76,62 @@ export const clips: Clip[] = [
 export const waiting: Record<string, string> = {
   'horns-test-video.MOV': 'for Measure and Spectrum, which are not built',
 };
+
+/**
+ * Short pieces of the recordings above, each testing one thing. `npm run cut-clips` writes them to cutFolder.
+ * What each must show comes from its recording, so only the notes are repeated here.
+ */
+export interface Cut {
+  file: string;
+  about: string;
+  source: string;
+  from: number;
+  to: number;
+  notes: string[];
+  steadyFrames: number;
+}
+
+export const cutFolder = 'flac';
+
+const cut = (file: string, about: string, source: string, from: number, to: number, notes: string[], steadyFrames: number): Cut =>
+  ({ file, about, source, from, to, notes, steadyFrames });
+
+export const cuts: Cut[] = [
+  cut('pluck-E2.flac', 'plucked five times', 'guitar-5plucks.wav', 0, 4.5, ['E2'], 170),
+  cut('pluck-A2.flac', 'plucked five times', 'guitar-5plucks.wav', 7.6, 12.2, ['A2'], 150),
+  cut('pluck-D3.flac', 'plucked five times', 'guitar-5plucks.wav', 14.2, 18.8, ['D3'], 155),
+  cut('pluck-G3.flac', 'plucked five times', 'guitar-5plucks.wav', 20.2, 24.7, ['G3'], 160),
+  cut('pluck-B3.flac', 'plucked five times', 'guitar-5plucks.wav', 25.8, 30.3, ['B3'], 150),
+  cut('pluck-E4.flac', 'plucked five times', 'guitar-5plucks.wav', 31.9, 36.5, ['E4'], 160),
+  cut('fade-E2.flac', 'a quiet room, then fading', 'guitar-notes-long.wav', 0, 9.8, ['E2'], 430),
+  cut('fade-A2.flac', 'fading', 'guitar-notes-long.wav', 13.1, 22.2, ['A2'], 460),
+  cut('fade-D3.flac', 'fading', 'guitar-notes-long.wav', 22.7, 30.2, ['D3'], 380),
+  cut('fade-G3.flac', 'fading', 'guitar-notes-long.wav', 32.7, 37.8, ['G3'], 240),
+  cut('fade-B3.flac', 'fading', 'guitar-notes-long.wav', 38.9, 42.9, ['B3'], 180),
+  cut('fade-E4.flac', 'fading', 'guitar-notes-long.wav', 44.6, 47.7, ['E4'], 130),
+  cut('tune-D3.flac', 'tuned up', 'guitar-fixture.wav', 4.6, 10.95, ['D3'], 280),
+  cut('tune-B3.flac', 'tuned up', 'guitar-fixture.wav', 15.4, 22.4, ['B3'], 300),
+  cut('tune-E4.flac', 'tuned up', 'guitar-fixture.wav', 23.1, 28.4, ['E4'], 210),
+  cut('change-E2-A2.flac', 'changing string', 'guitar-fixture.wav', 28.85, 33, ['E2', 'A2'], 175),
+];
+
+/** The checks of the recording that fall inside a cut, with times moved to match it. */
+export function clipOf({ file, about, source, from, to, notes, steadyFrames }: Cut): Clip {
+  const whole = clips.find((c) => c.file === source)!;
+  const at = (t: number) => t - from;
+  const holds = (a: number, b: number) => a >= from && b <= to;
+  return {
+    file: `${cutFolder}/${file}`,
+    about,
+    notes,
+    steadyFrames,
+    medians: whole.medians?.filter(([a, b]) => holds(a, b)).map(([a, b, hz]) => [at(a), at(b), hz]),
+    ringing: whole.ringing
+      ?.filter(([, pluck, , seconds]) => holds(pluck, pluck + seconds))
+      .map(([name, pluck, end, seconds]) => [name, at(pluck), at(Math.min(end, to)), seconds]),
+    replucked: whole.replucked
+      ?.filter(([, plucks]) => holds(plucks[0]!, plucks.at(-1)!))
+      .map(([name, plucks]) => [name, plucks.map(at)]),
+    quiet: whole.quiet?.filter(([a, b]) => holds(a, b)).map(([a, b]) => [at(a), at(b)]),
+  };
+}
