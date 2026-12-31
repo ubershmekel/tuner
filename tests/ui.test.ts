@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { tuningOf } from '../src/ui/pitch-graph';
+import { PitchGraph, tuningOf } from '../src/ui/pitch-graph';
 import { StringProgress } from '../src/ui/strings';
 import { Zoom } from '../src/ui/zoom';
 
@@ -30,6 +30,20 @@ it('does not flicker when the pitch hovers at a zoom boundary', () => {
 
 it('turns green only within 2 cents', () => {
   expect([-2.1, -2, 0, 2, 2.1].map(tuningOf)).toEqual(['low', 'good', 'good', 'good', 'high']);
+});
+
+it('scrolls the graph only while a note sounds', () => {
+  const graph = new PitchGraph();
+  const add = (time: number, live: boolean) => graph.add({ time, note: 40, cents: 0, live, onset: false });
+  for (let i = 0; i <= 100; i++) add(i / 100, true);
+  expect(graph.end).toBeCloseTo(1);
+  for (let i = 101; i <= 1000; i++) add(i / 100, false);
+  expect(graph.end).toBeCloseTo(1);
+  add(10.01, true);
+  expect(graph.end).toBeCloseTo(1.25);
+  // The mic restarted, so audio time went back to the beginning.
+  add(0.1, true);
+  expect(graph.end).toBeCloseTo(1.5);
 });
 
 it('ticks a string only after it is held in tune', () => {

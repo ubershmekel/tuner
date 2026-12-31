@@ -17,21 +17,46 @@ export const tuningOf = (cents: number): Tuning =>
 export const COLORS: Record<Tuning, string> = { low: '#4aa3ff', high: '#ff6257', good: '#3fdc8b' };
 const TEXT = '#edf2f6';
 const DIM = '#93a1ae';
-const SPAN_SECONDS = 6;
+const SPAN_SECONDS = 12;
+/** Silence longer than this is cut down to it. */
+const MAX_GAP_SECONDS = 0.25;
+/** A pluck is heard this long before its pitch, at most. */
+const PLUCK_LEAD_SECONDS = 0.5;
 const GUTTER = 46;
-const MAX_POINTS = 60 * 12;
 
-/** Pitch over time around a fixed centre line. Newest at the right, above centre is too high. */
+/**
+ * Pitch over time around a fixed centre line. Newest at the right, above centre is too high.
+ * Graph time only passes while a note sounds, so silence does not scroll the trace away.
+ */
 export class PitchGraph {
   private points: GraphPoint[] = [];
   private labelStep = 20;
+  private live = false;
+  /** Audio times, which restart from zero with the mic. */
+  private liveAt = 0;
+  private onsetAt = -Infinity;
 
-  add(point: GraphPoint): void {
-    this.points.push(point);
-    if (this.points.length > MAX_POINTS) this.points.splice(0, this.points.length - MAX_POINTS);
+  /** Graph time of the newest point. */
+  get end(): number {
+    return this.points.at(-1)?.time ?? 0;
   }
 
-  /** `now` is the time at the right edge and `range` the cents from the centre to the top. */
+  add(point: GraphPoint): void {
+    this.live = point.live;
+    if (point.onset) this.onsetAt = point.time;
+    if (!point.live) return;
+    const elapsed = point.time - this.liveAt;
+    const time = this.end + (elapsed < 0 ? MAX_GAP_SECONDS : Math.min(elapsed, MAX_GAP_SECONDS));
+    // A pluck after silence comes before the note is live, so mark it where the note begins.
+    const sincePluck = point.time - this.onsetAt;
+    const onset = sincePluck >= 0 && sincePluck < PLUCK_LEAD_SECONDS;
+    this.onsetAt = -Infinity;
+    this.liveAt = point.time;
+    this.points.push({ ...point, time, onset });
+    while (this.points[0]!.time < time - SPAN_SECONDS - 1) this.points.shift();
+  }
+
+  /** `now` is the graph time at the right edge and `range` the cents from the centre to the top. */
   draw(canvas: HTMLCanvasElement, now: number, range: number): void {
     const { g, w, h } = prepare(canvas);
     const right = w - GUTTER;
@@ -96,7 +121,7 @@ export class PitchGraph {
     g.fillStyle = TEXT;
     let labelled = 0;
     for (const p of visible) {
-      if (!p.live || p.note === labelled) continue;
+      if (p.note === labelled) continue;
       labelled = p.note;
       const { name, octave } = noteName(p.note);
       g.fillText(`${name}${octave}`, Math.max(6, xOf(p.time) + 5), h - 10);
@@ -104,7 +129,7 @@ export class PitchGraph {
 
     const last = this.points.at(-1);
     if (last) {
-      g.globalAlpha = last.live ? 1 : 0.4;
+      g.globalAlpha = this.live ? 1 : 0.4;
       g.fillStyle = COLORS[tuningOf(last.cents)];
       g.strokeStyle = TEXT;
       g.lineWidth = 2.5;
@@ -143,5 +168,5 @@ export class PitchGraph {
 }
 
 function joined(a: GraphPoint, b: GraphPoint): boolean {
-  return a.live && b.live && a.note === b.note && b.time - a.time < 0.1;
+  return a.note === b.note && b.time - a.time < 0.1;
 }

@@ -24,10 +24,8 @@ let pitch: TrackedPitch | null = null;
 let listening = false;
 let lastNonZero = 0;
 
-// Audio time restarts with the mic, so graph time is offset to keep old history in place.
-let offset = 0;
-let audioTime = 0;
 let arrivedAt = 0;
+/** Graph time at the right edge. */
 let edge = 0;
 
 function engineSettings(): EngineSettings {
@@ -50,8 +48,6 @@ mic.onStatus = (status) => {
   } else if (listening) {
     pitch = null;
     diagnostics.reset();
-    offset = edge + (edge > 0 ? 0.5 : 0);
-    audioTime = 0;
     arrivedAt = lastNonZero = performance.now();
   }
 };
@@ -61,11 +57,10 @@ mic.onMessage = (m) => {
   if (m.type === 'spectrum') return;
   const now = performance.now();
   if (m.level > -Infinity) lastNonZero = now;
-  audioTime = m.time;
   arrivedAt = now;
   pitch = m.pitch;
   if (!pitch) return;
-  graph.add({ ...pitch, time: pitch.time + offset });
+  graph.add(pitch);
   strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
 };
 
@@ -111,9 +106,9 @@ let lastFrame = performance.now();
 function frame(now: number): void {
   const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
   lastFrame = now;
-  if (listening) {
+  if (listening && pitch?.live) {
     // Readings arrive in small bursts, so run on the clock between them and never step back.
-    edge = Math.max(edge, offset + audioTime + Math.max(0, Math.min(0.1, (now - arrivedAt) / 1000)));
+    edge = Math.max(edge, graph.end + Math.max(0, Math.min(0.1, (now - arrivedAt) / 1000)));
   }
   renderReadout();
   zoom.update(pitch?.live ? pitch.cents : null, dt);
