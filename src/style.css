@@ -10,6 +10,9 @@
   --high: #ff6257;
   --good: #3fdc8b;
   --average: #f2b84b;
+  /* Match spectrum-view.ts. */
+  --live: #3987e5;
+  --saved: #d55181;
   font: 16px/1.45 system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -82,6 +85,8 @@ canvas { display: block; width: 100%; }
   #graph-area { grid-area: 1 / 2 / 3 / 3; }
   #open-settings { right: calc(60% + 0.5rem); }
   #strings { padding: 0 1rem 0.5rem; }
+  [data-mode='spectrum'] #readout { padding-top: 3rem; }
+  [data-mode='spectrum'] #note { font-size: 18dvh; }
 }
 
 /* Mode picker */
@@ -106,6 +111,25 @@ button:disabled { opacity: 0.45; }
 #capture-list th { color: var(--dim); font-size: 0.875rem; font-weight: 400; }
 #capture-list :is(th, td) { padding: 0.1rem 0; text-align: right; }
 #capture-list :is(th, td):first-child { text-align: left; }
+
+/* Spectrum. The graph gets most of the room. */
+[data-mode='spectrum'] #readout { padding: 0.75rem 1rem; }
+[data-mode='spectrum'] #note { font-size: min(18vw, 10dvh); }
+[data-mode='spectrum'] :is(#direction, #hz) { display: inline-block; min-height: 0; margin: 0 0.4rem; font-size: 1.15rem; font-weight: 500; color: var(--dim); }
+#spectrum-controls { max-width: 40rem; margin: 0 auto; }
+#spectrum-controls .controls { padding: 0.5rem 1rem; }
+#spectrum-controls .controls > * { flex: 1 1 0; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
+#spectrum-controls select { flex-grow: 1.25; }
+#spectrum-controls .hint { margin: 0; padding: 0 1rem 0.75rem; }
+#peak-detail { margin: 0; padding: 0.5rem 1rem 0; min-height: 3.4rem; font-variant-numeric: tabular-nums; }
+#peak-detail span { display: block; }
+#peak-detail span + span { color: var(--dim); font-size: 0.9375rem; }
+#legend { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0.25rem 1rem 0; font-size: 0.9375rem; }
+#legend span::before { content: ''; display: inline-block; width: 1.25rem; height: 3px; margin-right: 0.4rem; vertical-align: middle; background: var(--live); }
+#legend .saved::before { background: var(--saved); }
+button.secondary[aria-pressed='true'] { background: var(--accent); color: #0d1217; }
+select { min-height: 3rem; padding: 0 0.6rem; border: 1px solid #54616d; border-radius: 0.6rem; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; text-overflow: ellipsis; }
+select:disabled { opacity: 0.45; }
 
 /* Settings and other full-height dialogs */
 .sheet {

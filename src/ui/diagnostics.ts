@@ -1,9 +1,10 @@
 import { requestedProcessing, type Mic } from '../audio/mic';
 import type { WorkerMessage } from '../audio/messages';
 import { nearestNote } from '../engine';
-import { drawLevels, drawSpectrum } from './canvas';
+import { drawLevels, prepare } from './canvas';
 import { PerformanceStats } from './performance';
 import { HalfSecondMedian, type Readout } from './readout';
+import { SpectrumPlot } from './spectrum-plot';
 
 type Rows = [string, string][];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -47,8 +48,25 @@ export class Diagnostics {
   /** Call every frame while the panel is visible. */
   draw(now: number): void {
     const pitch = this.readout && now - this.lastGood < 200 ? this.readout.hz : null;
-    drawSpectrum($<HTMLCanvasElement>('spectrum'), this.spectrum?.db ?? null, this.spectrum?.binHz ?? 1, pitch);
+    this.drawSpectrum(pitch);
     drawLevels($<HTMLCanvasElement>('levels'), this.levels, now);
+  }
+
+  private drawSpectrum(pitch: number | null): void {
+    const { g, w, h } = prepare($<HTMLCanvasElement>('spectrum'));
+    const plot = new SpectrumPlot(g, w, h);
+    plot.drawGrid();
+    if (!this.spectrum) return;
+    if (pitch !== null) {
+      g.strokeStyle = '#f2b84b';
+      g.setLineDash([4, 4]);
+      g.beginPath();
+      g.moveTo(plot.x(pitch), plot.top);
+      g.lineTo(plot.x(pitch), plot.base);
+      g.stroke();
+      g.setLineDash([]);
+    }
+    plot.drawCurve(this.spectrum.db, this.spectrum.binHz, '#6cc5f0', 1.5, 'rgba(108, 197, 240, 0.18)');
   }
 
   renderText(): void {

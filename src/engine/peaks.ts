@@ -33,7 +33,11 @@ export function findPeaks(db: ArrayLike<number>, binHz: number): Peak[] {
     const reach = Math.max(REACH_BINS, Math.round(k * (2 ** (REACH_CENTS / 1200) - 1)));
     if (!isHighest(db, k, reach)) continue;
     if (db[k]! - noiseBeside(db, k, reach) < STAND_OUT_DB) continue;
-    found.push({ hz: centre(db, k, reach) * binHz, db: db[k]! });
+    const peak = { hz: centre(db, k, reach) * binHz, db: db[k]! };
+    // Two high points of one wide peak can have the same middle.
+    const before = found.at(-1);
+    if (!before || peak.hz - before.hz > reach * binHz) found.push(peak);
+    else if (peak.db > before.db) found[found.length - 1] = peak;
   }
   const top = Math.max(...found.map((p) => p.db));
   return found.filter((p) => p.db > top - RANGE_DB);

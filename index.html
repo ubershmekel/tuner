@@ -41,6 +41,16 @@
           <button id="capture" type="button" disabled>Capture</button>
           <button id="open-captures" class="secondary" type="button" aria-haspopup="dialog">Saved</button>
         </div>
+        <div id="spectrum-controls" hidden>
+          <p id="peak-detail"><span></span><span></span></p>
+          <p id="legend" hidden><span class="live">Live</span><span class="saved"></span></p>
+          <div class="controls">
+            <button id="freeze" class="secondary" type="button" aria-pressed="false">Freeze</button>
+            <button id="peak-hold" class="secondary" type="button" aria-pressed="false">Peak hold</button>
+            <select id="overlay" aria-label="Compare with a saved capture"></select>
+          </div>
+          <p class="hint">Dashed lines are exact multiples of the pitch. Levels are relative: the mic and browser affect them.</p>
+        </div>
       </footer>
     </main>
 

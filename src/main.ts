@@ -7,6 +7,7 @@ import { modes, ModePicker, type ModeId } from './ui/modes';
 import { NoteView } from './ui/note-view';
 import { PitchGraph, tuningOf } from './ui/pitch-graph';
 import { A4_MAX, A4_MIN, loadSettings, saveSettings } from './ui/settings';
+import { SpectrumView } from './ui/spectrum-view';
 import { StringProgress, StringRow } from './ui/strings';
 import { signed } from './ui/text';
 import { Zoom } from './ui/zoom';
@@ -24,6 +25,7 @@ const noteView = new NoteView();
 const measureView = new NoteView(1, 0.6);
 let meter = new SoundMeter();
 const captures = new Captures();
+const spectrumView = new SpectrumView();
 const strings = new StringProgress();
 const stringRow = new StringRow($('strings'));
 const dialog = $<HTMLDialogElement>('settings');
@@ -66,6 +68,7 @@ mic.onMessage = (m) => {
   diagnostics.add(m);
   if (m.type === 'spectrum') {
     if (settings.mode === 'measure') meter.addSpectrum(m.time, m.seconds, m.db, m.binHz);
+    if (settings.mode === 'spectrum') spectrumView.addSpectrum(m.db, m.binHz, m.time);
     return;
   }
   const now = performance.now();
@@ -74,6 +77,7 @@ mic.onMessage = (m) => {
   pitch = m.pitch;
   if (!pitch) return;
   graph.add(pitch);
+  if (settings.mode === 'spectrum') spectrumView.addPitch(pitch);
   if (settings.mode === 'measure' && pitch.heard) meter.addPitch(pitch.heard.time, hzOf(pitch.heard.pitch));
   if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
 };
@@ -114,9 +118,10 @@ interface ReadoutText {
 function readoutNow(): ReadoutText | null {
   const measured = settings.mode === 'measure' ? measureReadout() : null;
   if (measured) return measured;
-  if (!pitch) return null;
-  const words = { tune: tuneReadout, follow: followReadout, measure: movingReadout }[settings.mode](pitch);
-  return { detail: `${pitch.hz.toFixed(1)} Hz`, fresh: listening && pitch.live, ...words };
+  const shown = settings.mode === 'spectrum' ? spectrumView.pitch : pitch;
+  if (!shown) return null;
+  const words = { tune: tuneReadout, follow: followReadout, measure: movingReadout, spectrum: movingReadout }[settings.mode](shown);
+  return { detail: `${shown.hz.toFixed(1)} Hz`, fresh: listening && shown.live && !spectrumView.frozen, ...words };
 }
 
 function setText(id: string, text: string): void {
@@ -137,7 +142,7 @@ function followReadout({ note, cents }: TrackedPitch) {
   return { note: holding.note, text: `Average ${signed((holding.pitch - holding.note) * 100)} cents`, state: 'average' };
 }
 
-/** Measure, while the pitch is still moving. */
+/** Spectrum, and Measure while the pitch is still moving. */
 function movingReadout({ note, cents, hz }: TrackedPitch) {
   return { note, text: `${hz.toFixed(1)} Hz`, detail: `${signed(cents)} cents`, state: 'none' };
 }
@@ -200,7 +205,13 @@ function frame(now: number): void {
   }
   renderReadout();
   const canvas = $<HTMLCanvasElement>('graph');
-  if (settings.mode !== 'tune') {
+  if (settings.mode === 'spectrum') {
+    spectrumView.draw(canvas, settings.a4);
+    const [first, second] = spectrumView.describe(settings.a4) ?? ['Tap a peak for details', ''];
+    const [line1, line2] = $('peak-detail').children;
+    if (line1!.textContent !== first) line1!.textContent = first;
+    if (line2!.textContent !== second) line2!.textContent = second;
+  } else if (settings.mode !== 'tune') {
     const measuring = settings.mode === 'measure';
     const view = measuring ? measureView : noteView;
     const extent = graph.extent();
@@ -231,7 +242,44 @@ const captureList = new CaptureList($('capture-list'), captures, renderCaptures)
 function renderCaptures(): void {
   captureList.render(settings.a4);
   setText('open-captures', `Saved (${captures.list.length})`);
+  renderOverlay();
 }
+
+// Spectrum
+const overlay = $<HTMLSelectElement>('overlay');
+
+/** Fills the list of captures to compare with. Called whenever they may have changed, including their names. */
+function renderOverlay(): void {
+  const { list } = captures;
+  const chosen = list.find((c) => c.id === spectrumView.overlay?.id) ?? null;
+  spectrumView.overlay = chosen;
+  overlay.replaceChildren(
+    new Option(chosen ? 'Stop comparing' : list.length > 0 ? 'Compare' : 'No captures', ''),
+    ...list.map((c) => new Option(c.name, String(c.id), false, c === chosen)),
+  );
+  overlay.disabled = list.length === 0;
+  $('legend').hidden = !chosen;
+  if (chosen) $('legend').querySelector('.saved')!.textContent = `${chosen.name}, ${chosen.hz.toFixed(1)} Hz`;
+}
+
+function renderSpectrumButtons(): void {
+  $('freeze').ariaPressed = String(spectrumView.frozen);
+  $('peak-hold').ariaPressed = String(spectrumView.holding);
+}
+
+overlay.addEventListener('change', () => {
+  spectrumView.overlay = captures.list.find((c) => String(c.id) === overlay.value) ?? null;
+  renderOverlay();
+});
+$('freeze').addEventListener('click', () => {
+  spectrumView.setFrozen(!spectrumView.frozen);
+  renderSpectrumButtons();
+});
+$('peak-hold').addEventListener('click', () => {
+  spectrumView.setHolding(!spectrumView.holding);
+  renderSpectrumButtons();
+});
+$('graph').addEventListener('click', (e) => settings.mode === 'spectrum' && spectrumView.tap(e.offsetX));
 
 $('capture').addEventListener('click', () => {
   const { measurement, sound } = meter;
@@ -251,7 +299,10 @@ renderCaptures();
 const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (mode: ModeId) => {
   if (mode === 'tune' && settings.mode !== 'tune') graph.startTune();
   if (mode === 'measure' && settings.mode !== 'measure') meter = new SoundMeter();
+  if (mode !== settings.mode) spectrumView.reset();
   settings.mode = mode;
+  renderSpectrumButtons();
+  renderOverlay();
   applySettings();
 });
 const a4Input = $<HTMLInputElement>('a4');
@@ -265,6 +316,8 @@ function applySettings(): void {
   steadiness.value = String(settings.steadiness);
   showStrings.checked = settings.showStrings;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
+  $('app').dataset['mode'] = settings.mode;
+  $('spectrum-controls').hidden = settings.mode !== 'spectrum';
   $('measure-controls').hidden = settings.mode !== 'measure';
   $('clear-ticks').hidden = !settings.showStrings;
   mic.configure(engineSettings());

@@ -1,5 +1,5 @@
 // Drives the page in the installed Chrome at phone size, with a WAV file as the microphone.
-// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav] [wav for Follow]
+// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav] [wav for Follow, Measure and Spectrum]
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -79,6 +79,7 @@ async function follow() {
   await page.tap('#open-modes');
   await page.screenshot({ path: `${shots}/modes.png` });
   await page.tap('#modes [data-mode=follow]');
+  await page.waitForTimeout(200);
   console.log('follow prompt:', await text(page, 'direction'));
   await page.tap('#start');
   for (let i = 1; i <= 23; i++) {
@@ -140,6 +141,61 @@ async function measure() {
   await browser.close();
 }
 
+async function spectrum() {
+  const { browser, page } = await open('spectrum', [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(followWav)}`,
+  ]);
+  const pick = async (mode) => {
+    await page.tap('#open-modes');
+    await page.tap(`#modes [data-mode=${mode}]`);
+  };
+  const shot = (name) => page.screenshot({ path: `${shots}/spectrum-${name}.png` });
+  const detail = async () => (await text(page, 'peak-detail')).replace(/\n+/g, ' | ');
+  await pick('spectrum');
+  console.log('nothing to compare yet:', await page.locator('#overlay').isDisabled());
+  await pick('measure');
+  await page.tap('#start');
+  const started = Date.now();
+  await page.waitForFunction(() => document.querySelector('#capture').textContent.startsWith('Capture '), null, { polling: 50 });
+  await page.tap('#capture');
+  await pick('spectrum');
+  // The horn is steady about here, so the picture shows what a held note looks like.
+  await page.waitForTimeout(12_450 - (Date.now() - started));
+  await page.tap('#freeze');
+  await shot('frozen');
+  const { x, y, width, height } = await page.locator('#graph').boundingBox();
+  const places = [0.29, 0.43, 0.51, 0.57]; // 220 Hz and its multiples
+  for (const at of places) {
+    await page.touchscreen.tap(x + width * at, y + height / 2);
+    await page.waitForTimeout(100);
+    console.log(`tapped at ${at}: ${await detail()}`);
+  }
+  await shot('tapped');
+  const before = await detail();
+  await page.waitForTimeout(1500);
+  console.log('frozen stays the same:', before === (await detail()));
+  await page.selectOption('#overlay', { index: 1 });
+  await page.waitForTimeout(100);
+  await shot('compare');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(300);
+  await shot('landscape');
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.waitForTimeout(300);
+  await shot('desktop');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.tap('#freeze');
+  await page.tap('#peak-hold');
+  await page.waitForTimeout(6000);
+  await shot('peak-hold');
+  await pick('tune');
+  await pick('spectrum');
+  console.log('freeze and hold off after leaving:', await page.locator('#spectrum-controls [aria-pressed=false]').count() === 2);
+  await browser.close();
+}
+
 async function denied() {
   const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
   await page.tap('#start');
@@ -174,6 +230,6 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), follow(), measure(), denied(), interrupted()]);
+const results = await Promise.allSettled([listen(), follow(), measure(), spectrum(), denied(), interrupted()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;
