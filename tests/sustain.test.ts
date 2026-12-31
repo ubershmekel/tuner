@@ -1,17 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { centsBetween, noteName, PitchEngine, tuneSettings, type TrackedPitch } from '../src/engine';
-import { readWav } from './wav';
+import { expect, it } from 'vitest';
+import { centsBetween } from '../src/engine';
+import { play as playAll, shownIn } from './play';
 
-function play(samples: Float32Array, sampleRate: number): TrackedPitch[] {
-  const engine = new PitchEngine(sampleRate, tuneSettings);
-  const shown: TrackedPitch[] = [];
-  for (let i = 0; i < samples.length; i += 512) {
-    engine.push(samples.subarray(i, i + 512));
-    for (let r = engine.next(); r; r = engine.next()) if (r.pitch) shown.push(r.pitch);
-  }
-  return shown;
-}
+const play = (samples: Float32Array, sampleRate: number) => shownIn(playAll(samples, sampleRate));
 
 /** Repeatable noise. */
 function noise(seed: number): () => number {
@@ -68,35 +59,4 @@ it('shows nothing for noise alone', () => {
     return 0.05 * rumble + 0.002 * rand();
   });
   expect(play(samples, RATE).filter((p) => p.live)).toEqual([]);
-});
-
-// Each string left to ring until inaudible. Git-ignored, so this only runs where it exists.
-const fixture = 'raw-local/guitar-notes-long.wav';
-describe.skipIf(!existsSync(fixture))('strings left to ring out', () => {
-  if (!existsSync(fixture)) return;
-  const { samples, sampleRate } = readWav(readFileSync(fixture));
-  const shown = play(samples, sampleRate);
-
-  // How long to follow each: until its clearest partial is about 10 dB over the noise.
-  it.each([
-    ['E2', 1.77, 11.5, 8],
-    ['A2', 13.62, 23, 8.5],
-    ['D3', 23.14, 30.9, 7],
-    ['G3', 33.22, 39.3, 4.5],
-    ['B3', 39.38, 45, 3.5],
-    ['E4', 45.12, 48.4, 2.5],
-  ])('%s', (name, pluck, end, seconds) => {
-    const ring = shown.filter((p) => p.time > pluck + 0.3 && p.time < end);
-    const live = ring.filter((p) => p.live);
-    const wrong = live.filter((p) => Object.values(noteName(p.note)).join('') !== name);
-    const wanted = ring.filter((p) => p.time < pluck + seconds);
-    const cover = wanted.filter((p) => p.live).length / wanted.length;
-    console.log(`${name}: last shown at ${(live.at(-1)!.time - pluck).toFixed(1)} s, live ${(cover * 100).toFixed(0)}% of the first ${seconds} s`);
-    expect(wrong).toEqual([]);
-    expect(cover).toBeGreaterThan(0.97);
-  });
-
-  it('shows nothing once the room is quiet', () => {
-    expect(shown.filter((p) => p.live && (p.time < 1.7 || p.time > 49.2))).toEqual([]);
-  });
 });

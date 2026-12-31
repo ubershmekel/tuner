@@ -27,6 +27,10 @@ npm run check:browser -- http://localhost:5199/ <screenshot folder>
 
 It takes about 40 seconds and uses `raw-local/guitar-fixture.wav` as the microphone. `raw-local` is not in git, so other machines must pass their own WAV file as a third argument. Put screenshots outside the repo.
 
+## Recordings
+
+When the owner adds a recording to `raw-local`, list it in [tests/clips.ts](tests/clips.ts) with what it should show. Every clip gets the shared checks: right notes, shown quickly, held steady.
+
 ## Pitch graph
 
 - `SPAN_SECONDS` in [pitch-graph.ts](src/ui/pitch-graph.ts) sets the scroll speed: more seconds across is slower.

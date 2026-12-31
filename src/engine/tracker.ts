@@ -7,6 +7,12 @@ export interface TrackerSettings {
   minLevel: number;
   /** Ignore the pitch for this long after a pluck, while the string settles. */
   attackSeconds: number;
+  /**
+   * A pluck stretches the string, so it reads a few cents off until it settles. When the same note is
+   * plucked again, a shift smaller than this is doubted, less and less until settleSeconds after the pluck.
+   */
+  pluckCents: number;
+  settleSeconds: number;
   medianSeconds: number;
   /** Extra smoothing after the median. */
   easeSeconds: number;
@@ -24,6 +30,8 @@ export const tuneSettings: TrackerSettings = {
   minConfidence: 0.88,
   minLevel: -75,
   attackSeconds: 0.1,
+  pluckCents: 5,
+  settleSeconds: 0.6,
   medianSeconds: 0.1,
   easeSeconds: 0.08,
   leaveCents: 65,
@@ -31,6 +39,11 @@ export const tuneSettings: TrackerSettings = {
   harmonicPersistSeconds: 0.5,
   holdSeconds: 0.15,
 };
+
+/** A doubted shift is still followed this slowly, so constant plucking cannot hide a real one. */
+const DOUBT_EASE_SECONDS = 1.5;
+/** Readings needed before a big shift is believed. The first ones still contain the pluck itself. */
+const BELIEVE_READINGS = 4;
 
 /** Applies the 0..100 Steadiness slider. 50 leaves the mode as designed. */
 export function withSteadiness(settings: TrackerSettings, steadiness: number): TrackerSettings {
@@ -65,6 +78,8 @@ export class PitchTracker {
   private candidate: { note: number; since: number; readings: { pitch: number; time: number }[] } | null = null;
   private onsetAt = -Infinity;
   private goodAt = -Infinity;
+  /** True while the last pluck may still be bending the locked note. */
+  private doubting = false;
   private lastTime = 0;
 
   constructor(settings: TrackerSettings, a4 = 440) {
@@ -91,6 +106,7 @@ export class PitchTracker {
       this.onsetAt = r.time;
       this.recent = [];
       this.candidate = null;
+      this.doubting = true;
     }
     const settling = r.time - this.onsetAt < s.attackSeconds;
     if (!settling && r.frequency !== null && r.confidence >= s.minConfidence && r.level >= s.minLevel) {
@@ -120,7 +136,20 @@ export class PitchTracker {
     this.recent.push({ pitch, time });
     this.recent = this.recent.filter((p) => time - p.time < s.medianSeconds);
     const target = median(this.recent.map((p) => p.pitch));
-    this.smooth += (target - this.smooth) * (1 - Math.exp(-dt / s.easeSeconds));
+    const shift = target - this.smooth;
+    const doubt = this.doubtCents(shift * 100, time) / 100;
+    const doubted = Math.max(-doubt, Math.min(doubt, shift));
+    this.smooth += (shift - doubted) * ease(dt, s.easeSeconds) + doubted * ease(dt, DOUBT_EASE_SECONDS);
+  }
+
+  /** How many cents of a shift may be the pluck's doing. */
+  private doubtCents(shift: number, time: number): number {
+    const { attackSeconds, pluckCents, settleSeconds } = this.settings;
+    const left = (settleSeconds - (time - this.onsetAt)) / (settleSeconds - attackSeconds);
+    // A pluck does not bend a string this far, so it has been retuned.
+    const retuned = Math.abs(shift) > pluckCents && this.recent.length >= BELIEVE_READINGS;
+    if (left <= 0 || retuned) this.doubting = false;
+    return this.doubting ? pluckCents * Math.min(1, left) : 0;
   }
 
   /** Switches note once the new one has lasted long enough. */
@@ -142,8 +171,11 @@ export class PitchTracker {
     this.note = Math.round(this.smooth);
     this.candidate = null;
     this.goodAt = time;
+    this.doubting = false; // there is no earlier reading of this note to prefer
   }
 }
+
+const ease = (dt: number, seconds: number): number => 1 - Math.exp(-dt / seconds);
 
 /** True for a move of close to an octave, a twelfth, two octaves and so on, up or down. */
 export function isHarmonicJump(semitones: number): boolean {

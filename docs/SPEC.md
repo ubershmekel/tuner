@@ -21,6 +21,7 @@ It replaces an app whose readout jumps on every pluck and whose wide green zone 
 ## Pitch engine
 - FFT-accelerated YIN or McLeod with sub-sample interpolation. At least 60–1500 Hz, about 60 readings per second.
 - Attack: detect each pluck and smooth the previous reading for about 100 ms, or at least show the pluck visually.
+- **Update:** plucking the same string again must not nudge the reading, because that makes tuning harder.
 - Smoothing: median over about 100 ms, reset when the note changes so it never lags across strings.
 - Note lock: a new note or octave must persist briefly before the display switches. Watch for octave errors as a string fades. Or animate one leaving as the other comes in.
 - Fade: when confidence or level drops, freeze the last good reading and dim it. Avoid chasing noise.
@@ -64,7 +65,7 @@ Tune, Follow and Measure share one graph and differ in how it reacts.
 - Dark theme, A4 reference adjustable (default 440 Hz), settings remembered.
 
 ## Test targets
-`raw-local/guitar-fixture.wav` (44.1 kHz mono, 33 s). The expected medians, within ±1 cent, are the table in `tests/fixture.test.ts`. With Tune settings:
+`raw-local/guitar-fixture.wav` (44.1 kHz mono, 33 s). The expected medians, within ±1 cent, are the table in `tests/clips.ts`. With Tune settings:
 - Average frame-to-frame movement under 0.25 cents from 250 ms after each pluck.
 - No wrong octave displayed during the expected windows.
 - The new note appears within 300 ms of changing strings.
