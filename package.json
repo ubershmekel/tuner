@@ -1,0 +1,21 @@
+{
+  "name": "tuner",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "phone": "npm run build && vite preview --mode phone",
+    "test": "vitest run",
+    "check:browser": "node scripts/browser-check.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
