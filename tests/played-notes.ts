@@ -36,6 +36,8 @@ export interface PlayedResult {
   shownAfter: number | null;
   /** The notes shown from 0.3 s after the attack. */
   names: string[];
+  /** How many readings showed another note, or none, from 0.3 s after the attack. */
+  wrongReadings: number;
   /** Readings that count towards movement. */
   values: number[];
   /** Share of the note, from 0.3 s, that is shown undimmed. */
@@ -62,6 +64,7 @@ export function resultsOf(readings: EngineReading[], played: Played[]): PlayedRe
       from,
       shownAfter: last === during.at(-1) ? null : last ? last.raw.time - from : 0,
       names: [...new Set(settled.map((r) => (r.pitch ? nameOf(r.pitch.note) : 'nothing')))],
+      wrongReadings: settled.filter((r) => r.pitch?.note !== midiOf(name)).length,
       values,
       live: settled.filter((r) => r.pitch?.live).length / settled.length,
     };

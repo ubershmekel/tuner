@@ -45,8 +45,7 @@ canvas { display: block; width: 100%; }
 #readout { text-align: center; padding: 1.25rem 1rem 1rem; transition: opacity 0.25s; }
 #readout.stale { opacity: 0.4; }
 #note { position: relative; height: 1.05em; font-size: min(42vw, 25dvh); font-weight: 700; line-height: 1.05; }
-#note > span { position: absolute; inset: 0; animation: arrive 0.16s ease-out; }
-#note > span.leaving { animation: leave 0.16s ease-in forwards; }
+#note > span { position: absolute; inset: 0; }
 #note sup { font-size: 0.42em; font-weight: 600; vertical-align: 0.95em; line-height: 0; }
 #note sub { font-size: 0.24em; font-weight: 500; color: var(--dim); vertical-align: baseline; }
 #direction { font-size: clamp(1.4rem, 7vw, 2rem); font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -55,9 +54,6 @@ canvas { display: block; width: 100%; }
 [data-tuning='high'] #direction { color: var(--high); }
 [data-tuning='average'] #direction { color: var(--average); }
 [data-tuning='good'] #direction, [data-tuning='good'] #note { color: var(--good); }
-@keyframes arrive { from { opacity: 0; transform: translateX(18%); } }
-@keyframes leave { to { opacity: 0; transform: translateX(-18%); } }
-@media (prefers-reduced-motion: reduce) { #note > span, #note > span.leaving { animation-duration: 1ms; } }
 
 #graph-area { position: relative; min-height: 0; }
 #graph { position: absolute; inset: 0; height: 100%; }

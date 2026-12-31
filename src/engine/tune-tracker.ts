@@ -20,6 +20,7 @@ export interface Ears {
 interface Vote {
   time: number;
   note: number;
+  score: number;
   weight: number;
 }
 
@@ -166,7 +167,7 @@ export class TuneTracker {
     const best = namer.name(this.a4);
     if (!best) return;
     const weight = 10 ** (level / 20) * Math.max(0, best.score);
-    this.votes.push({ time, note: best.note, weight });
+    this.votes.push({ time, note: best.note, score: best.score, weight });
     this.tally.set(best.note, (this.tally.get(best.note) ?? 0) + weight);
     const attacked = time - this.attackAt < tune.attackSeconds && this.attacked !== 'soft';
     const span = attacked ? tune.attackSeconds : tune.changeSeconds;
@@ -176,6 +177,7 @@ export class TuneTracker {
     if (leader.note === this.note || leader.share < (attacked ? tune.voteShare : tune.changeShare)) return;
     if (attacked ? leader.count < tune.votes : time - this.votes[0]!.time < (this.note === null ? tune.firstSeconds : tune.changeSeconds * 0.9)) return;
     if (this.note !== null) {
+      if ((!attacked || this.attacked === 'quiet') && leader.score < tune.changeScore) return;
       const jump = leader.note - this.note;
       if (Math.abs(jump) === 1 && this.isBetween(leader.note, this.note)) return;
       // As a note fades, one overtone may outlast the rest. It is still that note if most of the sound was.
@@ -188,8 +190,8 @@ export class TuneTracker {
     if (found && found.snrDb >= tune.startDb) this.begin(leader.note, time);
   }
 
-  private leader(): { note: number; count: number; share: number } {
-    if (this.votes.length === 0) return { note: 0, count: 0, share: 0 };
+  private leader(): { note: number; count: number; share: number; score: number } {
+    if (this.votes.length === 0) return { note: 0, count: 0, share: 0, score: 0 };
     const weights = new Map<number, number>();
     let total = 0;
     for (const v of this.votes) {
@@ -197,7 +199,8 @@ export class TuneTracker {
       total += v.weight;
     }
     const [note, weight] = [...weights].reduce((a, b) => (b[1] > a[1] ? b : a));
-    return { note, count: this.votes.filter((v) => v.note === note).length, share: total > 0 ? weight / total : 0 };
+    const scores = this.votes.filter((v) => v.note === note).map((v) => v.score);
+    return { note, count: scores.length, share: total > 0 ? weight / total : 0, score: median(scores) };
   }
 
   /** True if what is sounding is about midway between a note and its neighbour, so the one shown should stay. */
@@ -253,7 +256,10 @@ export class TuneTracker {
       this.settled = true;
     }
     if (this.recent.length >= tune.medianReadings) {
-      const middle = median(this.recent.map((r) => stretch.combine(this.note!, r.heard)));
+      const slow = median(this.recent.map((r) => stretch.combine(this.note!, r.heard)));
+      const quick = median(this.recent.filter((r) => time - r.time < tune.quickSeconds).map((r) => stretch.combine(this.note!, r.heard)));
+      // A long median is steadier, but lags behind a peg being turned.
+      const middle = Math.abs(quick - slow) > tune.quickCents ? quick : slow;
       this.centre = middle;
       this.moveTo(time, middle);
     }

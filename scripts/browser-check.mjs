@@ -19,6 +19,37 @@ async function open(name, args, options = {}) {
   return { browser, page };
 }
 
+/** Watches every painted frame for a letter that does not match the Hz, or two letters at once. Assumes A4 is 440 Hz. */
+async function watchFrames(page) {
+  await page.evaluate(() => {
+    const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+    const seen = (window.frames_ = { count: 0, settling: 0, wrong: [], changes: [] });
+    const text = (id) => document.getElementById(id).textContent;
+    const look = () => {
+      requestAnimationFrame(look);
+      const note = text('note');
+      if (!note) return;
+      seen.count++;
+      const [, name, octave] = /^(.*?)(-?\d)$/.exec(note) ?? [];
+      const hz = parseFloat(text('hz'));
+      if (seen.changes.at(-1) !== note) seen.changes.push(note);
+      if (document.getElementById('note').children.length !== 1) seen.wrong.push(`two letters: ${note}`);
+      if (!hz) return void seen.settling++;
+      const cents = 100 * (69 + 12 * Math.log2(hz / 440) - (names.indexOf(name) + 12 * (Number(octave) + 1)));
+      const said = /(\d+) cents too (low|high)/.exec(text('direction'));
+      const rounding = 0.05 * (1731 / hz); // the Hz are shown to one decimal, which is coarse for low notes
+      const agrees = said ? Math.abs(cents - said[1] * (said[2] === 'low' ? -1 : 1)) < 1 + rounding : Math.abs(cents) < 3.5 + rounding;
+      if (Math.abs(cents) > 70 || !agrees) seen.wrong.push(`${note} ${hz} Hz ${text('direction')}`);
+    };
+    look();
+  });
+  return async () => {
+    const { count, settling, wrong, changes } = await page.evaluate(() => window.frames_);
+    console.log(`frames: ${count}, of which ${settling} still settling. Notes: ${changes.join(' ')}`);
+    console.log(`frames whose letter, verdict and Hz disagree: ${wrong.length} ${[...new Set(wrong)].slice(0, 5).join('; ')}`);
+  };
+}
+
 async function listen() {
   const { browser, page } = await open('listen', [
     '--use-fake-device-for-media-stream',
@@ -26,6 +57,7 @@ async function listen() {
     `--use-file-for-fake-audio-capture=${resolve(wav)}`,
   ]);
   await page.screenshot({ path: `${shots}/idle.png` });
+  const report = await watchFrames(page);
   console.log('strings hidden by default:', await page.locator('#strings').isHidden());
   await page.tap('#start');
   const line = async () => `${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`;
@@ -54,6 +86,7 @@ async function listen() {
     }
   }
   await page.screenshot({ path: `${shots}/end.png` });
+  await report();
   console.log('ticked:', (await page.locator('#strings .done').allInnerTexts()).join(' ').replace(/\s+/g, ' '));
   await page.tap('#open-settings');
   await page.tap('#a4-up');

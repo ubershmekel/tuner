@@ -28,6 +28,10 @@ It replaces an app whose readout jumps on every pluck and whose wide green zone 
 - These values are configurable per mode, plus one user-facing "Steadiness" slider.
 - **Update:** keep detecting a fading note for as long as possible while ignoring the noise.
 
+- **Update:** in Tune, if nobody touches the peg, the reading does not move. In order: the right note (A0 to C8), steady, quick to follow a real peg turn, sounds right to the owner, and honest (no verdict until there is one). Perfect stillness is an ideal, not a pass mark: the owner wants steady improvement, measured by `npm run score`.
+- **Update:** notes are named by their overtones, and stretched overtones are corrected, in every mode. Only Tune holds its reading. Piano bass about 8 cents flat and treble slightly sharp are normal, and are not corrected.
+- **Update:** a finger touching a string is not a pluck, and a stopped string keeps its last reading, dimmed.
+
 ## Modes
 Named after the goal, not the instrument. Show the caption in the mode picker.
 
@@ -50,6 +54,7 @@ Tune, Follow and Measure share one graph and differ in how it reacts.
 - Zoom in smoothly as the pitch nears the target, so the last 5 cents fill much of the screen. Add hysteresis so the zoom doesn't flicker, and show the scale.
 - The note name is readable from arm's length. Whole cents in Tune; Hz and decimals in Measure.
 - **Update:** Tune shows Hz too.
+- **Update:** the letter, verdict, Hz and graph all show the same value in the same frame, with no crossfade. They are neutral while a note settles. Green starts within ±2 cents and ends past ±3.
 - **Update:** the graph scrolls slowly, and pauses while no note is sounding.
 
 ## Spectrum mode

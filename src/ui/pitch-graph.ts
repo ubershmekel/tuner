@@ -2,23 +2,24 @@ import { HeldNotes, noteName, type HeldNote } from '../engine';
 import { prepare } from './canvas';
 import type { NoteView } from './note-view';
 import { signed } from './text';
+import { IN_TUNE_CENTS, type Tuning } from './verdict';
 
 export interface GraphPoint {
   time: number;
   note: number;
   cents: number;
   live: boolean;
+  /** False while a new note has no pitch to show yet. */
+  settled?: boolean;
+  /** Tune's verdict, which sets the colour. */
+  tuning?: Tuning | null;
   onset: boolean;
   /** The unsmoothed reading, for averages. */
   heard?: { time: number; pitch: number } | null;
 }
 
-export type Tuning = 'low' | 'high' | 'good';
-export const IN_TUNE_CENTS = 2;
-export const tuningOf = (cents: number): Tuning =>
-  Math.abs(cents) <= IN_TUNE_CENTS ? 'good' : cents < 0 ? 'low' : 'high';
-
 export const COLORS: Record<Tuning, string> = { low: '#4aa3ff', high: '#ff6257', good: '#3fdc8b' };
+const colorOf = (p: GraphPoint): string => (p.tuning ? COLORS[p.tuning] : DIM);
 const TEXT = '#edf2f6';
 const DIM = '#93a1ae';
 const GRID = '#26303a';
@@ -52,6 +53,8 @@ export class PitchGraph {
   private points: GraphPoint[] = [];
   private labelStep = 20;
   private live = false;
+  /** False while the newest note is not on the graph yet, so the last point belongs to the one before. */
+  private settled = true;
   /** Tune leaves out anything before this graph time. */
   private tuneFrom = -Infinity;
   /** Audio times, which restart from zero with the mic. */
@@ -63,6 +66,11 @@ export class PitchGraph {
     return this.points.at(-1)?.time ?? 0;
   }
 
+  /** Graph times of the plucks. */
+  get plucks(): number[] {
+    return this.points.filter((p) => p.onset).map((p) => p.time);
+  }
+
   /** Starts Tune with an empty graph. Notes that slid around in Follow mean nothing around a centre line. */
   startTune(): void {
     this.tuneFrom = this.end;
@@ -71,7 +79,8 @@ export class PitchGraph {
   add(point: GraphPoint): void {
     this.live = point.live;
     if (point.onset) this.onsetAt = point.time;
-    if (!point.live) return;
+    this.settled = point.settled !== false;
+    if (!point.live || !this.settled) return;
     const elapsed = point.time - this.liveAt;
     const time = this.end + (elapsed < 0 ? MAX_GAP_SECONDS : Math.min(elapsed, MAX_GAP_SECONDS));
     // A pluck after silence comes before the note is live, so mark it where the note begins.
@@ -211,21 +220,22 @@ export class PitchGraph {
         i++;
         continue;
       }
-      const tuning = tuningOf(visible[i]!.cents);
+      const { tuning } = visible[i]!;
+      const color = colorOf(visible[i]!);
       const from = i - 1;
-      while (i < visible.length && joined(visible[i - 1]!, visible[i]!) && tuningOf(visible[i]!.cents) === tuning) i++;
+      while (i < visible.length && joined(visible[i - 1]!, visible[i]!) && visible[i]!.tuning === tuning) i++;
       const run = visible.slice(from, i);
       g.beginPath();
       g.moveTo(xOf(run[0]!.time), mid);
       for (const p of run) g.lineTo(xOf(p.time), yOf(p.cents));
       g.lineTo(xOf(run.at(-1)!.time), mid);
-      g.fillStyle = COLORS[tuning];
+      g.fillStyle = color;
       g.globalAlpha = 0.6;
       g.fill();
       g.globalAlpha = 1;
       g.beginPath();
       for (const p of run) g.lineTo(xOf(p.time), yOf(p.cents));
-      g.strokeStyle = COLORS[tuning];
+      g.strokeStyle = color;
       g.lineWidth = 3.5;
       g.lineJoin = 'round';
       g.stroke();
@@ -242,16 +252,20 @@ export class PitchGraph {
     // Name each note where it begins.
     g.font = '600 14px system-ui, sans-serif';
     g.fillStyle = TEXT;
-    let labelled = 0;
-    for (const p of visible) {
-      if (p.note === labelled) continue;
-      labelled = p.note;
+    // Newest first, so where two have no room it is the older one that goes.
+    const starts = visible.filter((p, i) => p.note !== visible[i - 1]?.note);
+    let room = Infinity;
+    for (const p of starts.reverse()) {
       const { name, octave } = noteName(p.note);
-      g.fillText(`${name}${octave}`, Math.max(6, xOf(p.time) + 5), h - 10);
+      const label = `${name}${octave}`;
+      const x = Math.max(6, xOf(p.time) + 5);
+      if (x + g.measureText(label).width > room) continue;
+      g.fillText(label, x, h - 10);
+      room = x - 4;
     }
 
     const last = visible.at(-1);
-    if (last) dot(g, right, yOf(last.cents), COLORS[tuningOf(last.cents)], this.live);
+    if (last && this.settled) dot(g, right, yOf(last.cents), colorOf(last), this.live);
   }
 
   private drawScale(g: CanvasRenderingContext2D, right: number, h: number, range: number, yOf: (c: number) => number): void {

@@ -27,6 +27,10 @@ npm run check:browser -- http://localhost:5199/ <screenshot folder>
 
 It takes about 40 seconds, in real time, so do not run it beside the tests. It uses `raw-local/guitar-fixture.wav` as the microphone. `raw-local` is not in git, so other machines must pass their own WAV file as a third argument. Follow, Measure and Spectrum are checked with `raw-local/horns-test-video.wav`, or a fourth argument. Put screenshots outside the repo.
 
+## Scoring the pitch engine
+
+`npm run score` prints one loss for Tune, about 15 seconds. After changing the engine or [config.ts](src/engine/config.ts), compare it with the last score in [docs/TODO.md](docs/TODO.md). The owner treats this as a loss to reduce, not a set of tests that must all pass. Do not trade steadiness for a small gain elsewhere without saying so.
+
 ## Recordings
 
 When the owner adds a recording to `raw-local`, list it in [tests/clips.ts](tests/clips.ts) with what it should show. Every clip gets the shared checks: right notes, shown quickly, held steady.

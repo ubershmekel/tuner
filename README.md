@@ -11,9 +11,9 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
   - *Follow* shows your pitch moving across notes, for singing, slides and vibrato, and averages each note you hold.
   - *Measure* tells you what a sound is: its average pitch, how much it varies and its strongest overtones. Capture sounds to compare them.
   - *Spectrum* shows the overtones live, names the strongest, and marks where exact multiples of the pitch would fall. Freeze it, hold the peaks, or lay a capture over it.
-- **Finds the note by itself.** There is no need to pick a string, and it works for any note from about 50 to 1600 Hz.
-- **Shows pitch over time.** The graph zooms in as you get close. Blue is too low, red is too high, and green is within 2 cents.
-- **Follows a string as it fades**, and ignores the wobble right after a pluck.
+- **Finds the note by itself.** There is no need to pick a string, and it works for any note on a piano.
+- **Shows pitch over time.** The graph zooms in as you get close. Blue is too low, red is too high, and green is within 2 cents. Once green, it stays green until 3 cents off.
+- **Holds still unless you turn the peg.** In Tune, the reading ignores the wobble of a pluck and the fade of a string.
 - **Keeps audio on your device.** No sound is recorded or uploaded. Captures are stored only in your browser.
 
 Settings has the A4 reference (400 to 480 Hz), how steady the reading is, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
@@ -27,26 +27,29 @@ npm install
 npm run dev      # http://localhost:5180
 npm test
 npm run build    # type-checks, then writes dist/
+npm run score    # one number for how well Tune does; lower is better
 ```
 
 Browsers only allow the microphone on HTTPS or localhost. To try a build on a phone, run `npm run phone` and open `https://<your computer's IP>:5443` on the same network. The certificate is self-signed, so the browser will warn you first.
 
 `npm run check:browser -- <url> <screenshot folder> <recording.wav> <recording for the other modes.wav>` drives a running copy in your installed Chrome, using a WAV file as the microphone.
 
-Some tests use guitar recordings that are not in the repo. They are skipped when the files are missing. The rest use generated sounds.
+`npm run score` plays the recordings and some made-up sounds through Tune, and adds up what went wrong: wrong notes, movement, slowness and cents off. Use it to compare changes to [config.ts](src/engine/config.ts). It takes about 15 seconds.
+
+Some tests use guitar and piano recordings that are not in the repo. They are skipped when the files are missing. The rest use generated sounds.
 
 Every push to `main` is tested and published to GitHub Pages.
 
 ## How it works
 
 1. An audio worklet passes microphone samples to a web worker, so detection never blocks the page.
-2. [pitch-detector.ts](src/engine/pitch-detector.ts) finds the pitch with the McLeod method, a normalised autocorrelation.
-3. [sustain.ts](src/engine/sustain.ts) follows the note's overtones once the string gets too quiet for that.
-4. [tracker.ts](src/engine/tracker.ts) decides which note to show and smooths the reading. It also holds the settings of each mode.
+2. [note-namer.ts](src/engine/note-namer.ts) names the note in every mode, by finding the piano key whose overtones best explain the sound.
+3. Tune: [overtones.ts](src/engine/overtones.ts) measures each overtone by itself, [stretch.ts](src/engine/stretch.ts) allows for stiff strings, whose overtones run sharp, and [hold.ts](src/engine/hold.ts) moves the reading only for a lasting change. [tune-tracker.ts](src/engine/tune-tracker.ts) puts them together.
+4. The other modes: [pitch-detector.ts](src/engine/pitch-detector.ts) finds the pitch with the McLeod method, a normalised autocorrelation, [sustain.ts](src/engine/sustain.ts) follows the overtones of a fading note, and [tracker.ts](src/engine/tracker.ts) smooths the reading.
 5. [held.ts](src/engine/held.ts) finds held notes and averages them, for Follow and Measure.
 6. [sound-meter.ts](src/engine/sound-meter.ts) averages the spectrum of a held note, and [peaks.ts](src/engine/peaks.ts) finds the overtones in it.
 
-Everything in [src/engine](src/engine) is plain TypeScript with no browser dependencies: samples in, notes out.
+The numbers to tune are all in [config.ts](src/engine/config.ts). Everything in [src/engine](src/engine) is plain TypeScript with no browser dependencies: samples in, notes out.
 
 ## License
 

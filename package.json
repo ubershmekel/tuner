@@ -10,6 +10,7 @@
     "phone": "npm run build && vite preview --mode phone",
     "test": "vitest run",
     "check:browser": "node scripts/browser-check.mjs",
+    "score": "rolldown scripts/score.ts --platform node --format esm --file node_modules/.cache/score.mjs --log-level silent > node_modules/.cache/score.log && node node_modules/.cache/score.mjs",
     "cut-clips": "node scripts/cut-clips.mjs"
   },
   "devDependencies": {

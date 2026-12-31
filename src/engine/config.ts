@@ -130,6 +130,9 @@ export const tune = {
   learnSeconds: 0.5,
   /** Readings needed for a median. */
   medianReadings: 6,
+  /** When the median of only the last quickSeconds is this far from the whole one, the pitch is changing, so it is used instead. */
+  quickSeconds: 0.12,
+  quickCents: 2.5,
 
   /** Votes count from this long after an attack, when the window has left the old sound behind. */
   voteAfterSeconds: 0.085,
@@ -139,6 +142,8 @@ export const tune = {
   /** The same for a change of note with no clear attack, over the last changeSeconds. */
   changeSeconds: 0.25,
   changeShare: 0.8,
+  /** And its average score. What is left of a fading note can look a little like almost anything. */
+  changeScore: 0.35,
   /** And for the first note, if it was already sounding. */
   firstSeconds: 0.12,
   /** Past this far from the note, its neighbour is shown instead. */

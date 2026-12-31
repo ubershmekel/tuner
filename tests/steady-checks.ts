@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readAudio } from './audio';
 import { folder } from './clip-checks';
 import { play } from './play';
+import { resample } from './resample';
 import { movements, playedNotes, resultsOf } from './played-notes';
 
 interface Extra {
@@ -10,13 +11,21 @@ interface Extra {
   touches?: [number, number][];
   /** Strings that were retuned, and by how many cents at least. */
   turns?: [string, number][];
+  /** Plays it at 48 kHz, as phones do, starting this many samples in so that no reading falls where it did before. */
+  resampledFrom?: number;
 }
 
 /** The owner's targets for Tune: right note within 0.3 s, and a reading that stays put. `limits` is cents of movement per note. */
 export async function checkSteady(file: string, limitOf: ((name: string) => number) | null, extra: Extra = {}): Promise<void> {
   const path = `${folder}/${file}`;
-  const audio = existsSync(path) ? await readAudio(path) : null;
-  describe.skipIf(!audio)(`${file}, note by note`, () => {
+  const { resampledFrom } = extra;
+  const recorded = existsSync(path) ? await readAudio(path) : null;
+  const audio =
+    recorded && resampledFrom !== undefined
+      ? { samples: resample(recorded.samples, recorded.sampleRate, 48000).subarray(resampledFrom), sampleRate: 48000 }
+      : recorded;
+  const title = resampledFrom === undefined ? file : `${file} at 48 kHz from ${resampledFrom}`;
+  describe.skipIf(!audio)(`${title}, note by note`, () => {
     const played = playedNotes[file]!;
     const readings = audio ? play(audio.samples, audio.sampleRate) : [];
     const results = audio ? resultsOf(readings, played) : [];
@@ -30,7 +39,7 @@ export async function checkSteady(file: string, limitOf: ((name: string) => numb
     const moved = movements(results);
     if (audio) {
       const rows = [...moved].map(([name, m]) => `${name} ${m.cents.toFixed(1)} (moves ${m.movement.toFixed(2)})`);
-      console.log(`${file}: ${rows.join(', ')}\nslowest to show: ${Math.max(...results.map((r) => r.shownAfter ?? Infinity)).toFixed(2)} s; least time live: ${(100 * Math.min(...results.map((r) => r.live))).toFixed(0)}%`);
+      console.log(`${title}: ${rows.join(', ')}\nslowest to show: ${Math.max(...results.map((r) => r.shownAfter ?? Infinity)).toFixed(2)} s; least time live: ${(100 * Math.min(...results.map((r) => r.live))).toFixed(0)}%`);
     }
     const { touches = [], turns = [] } = extra;
     // A finger landing on a string, just before the real pluck.

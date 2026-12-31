@@ -1,9 +1,11 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { isCapture } from '../src/ui/captures';
-import { PitchGraph, tuningOf } from '../src/ui/pitch-graph';
+import type { TrackedPitch } from '../src/engine';
+import { PitchGraph } from '../src/ui/pitch-graph';
 import { NoteView } from '../src/ui/note-view';
 import { StringProgress } from '../src/ui/strings';
 import { signed } from '../src/ui/text';
+import { tuningOf, Verdict } from '../src/ui/verdict';
 import { Zoom } from '../src/ui/zoom';
 
 function hold(zoom: Zoom, cents: (i: number) => number, frames = 180): number {
@@ -33,6 +35,35 @@ it('does not flicker when the pitch hovers at a zoom boundary', () => {
 
 it('turns green only within 2 cents', () => {
   expect([-2.1, -2, 0, 2, 2.1].map(tuningOf)).toEqual(['low', 'good', 'good', 'good', 'high']);
+});
+
+describe('the verdict', () => {
+  const at = (cents: number, note = 45, settled = true): TrackedPitch => ({ time: 0, note, hz: 110, cents, live: true, settled, onset: false, heard: null });
+  const judge = (...pitches: TrackedPitch[]) => {
+    const v = new Verdict();
+    return pitches.map((p) => v.judge(p).tuning);
+  };
+
+  it('stays green until past 3 cents, and needs 2 to come back', () => {
+    expect(judge(at(2.5), at(1.9), at(2.9), at(-3), at(3.1), at(2.5), at(2))).toEqual(['high', 'good', 'good', 'good', 'high', 'high', 'good']);
+  });
+
+  it('says nothing until a note settles, and does not carry green over to another note', () => {
+    expect(judge(at(0, 45, false), at(0), at(0, 50, false), at(2.5, 50))).toEqual([null, 'good', null, 'high']);
+  });
+});
+
+it('leaves a note off the graph until it settles, and still marks its pluck', () => {
+  const graph = new PitchGraph();
+  const add = (time: number, note: number, settled: boolean, onset = false) => graph.add({ time, note, cents: 5, live: true, settled, onset });
+  for (let i = 0; i < 30; i++) add(i / 60, 40, true);
+  const { end } = graph;
+  for (let i = 30; i < 36; i++) add(i / 60, 45, false, i === 30);
+  expect(graph.end).toBe(end);
+  expect(graph.extent()!.latest).toBeCloseTo(40.05);
+  for (let i = 36; i < 60; i++) add(i / 60, 45, true);
+  expect(graph.extent()!.latest).toBeCloseTo(45.05);
+  expect(graph.plucks).toHaveLength(1);
 });
 
 it('scrolls the graph only while a note sounds', () => {

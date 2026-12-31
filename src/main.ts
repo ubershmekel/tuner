@@ -5,11 +5,12 @@ import { CaptureList, Captures } from './ui/captures';
 import { Diagnostics } from './ui/diagnostics';
 import { modes, ModePicker, type ModeId } from './ui/modes';
 import { NoteView } from './ui/note-view';
-import { PitchGraph, tuningOf } from './ui/pitch-graph';
+import { PitchGraph } from './ui/pitch-graph';
 import { A4_MAX, A4_MIN, loadSettings, saveSettings } from './ui/settings';
 import { SpectrumView } from './ui/spectrum-view';
 import { StringProgress, StringRow } from './ui/strings';
 import { signed } from './ui/text';
+import { Verdict, type Shown } from './ui/verdict';
 import { Zoom } from './ui/zoom';
 
 const SILENCE_MS = 3000;
@@ -31,7 +32,9 @@ const stringRow = new StringRow($('strings'));
 const dialog = $<HTMLDialogElement>('settings');
 const micCheck = $<HTMLDetailsElement>('mic-check');
 
-let pitch: TrackedPitch | null = null;
+const verdict = new Verdict();
+/** What is on the screen. The letter, verdict, Hz and graph are all drawn from this, in the same frame. */
+let pitch: Shown | null = null;
 let listening = false;
 let lastNonZero = 0;
 
@@ -74,12 +77,12 @@ mic.onMessage = (m) => {
   const now = performance.now();
   if (m.level > -Infinity) lastNonZero = now;
   arrivedAt = now;
-  pitch = m.pitch;
+  pitch = m.pitch && verdict.judge(m.pitch);
   if (!pitch) return;
   graph.add(pitch);
   if (settings.mode === 'spectrum') spectrumView.addPitch(pitch);
   if (settings.mode === 'measure' && pitch.heard) meter.addPitch(pitch.heard.time, hzOf(pitch.heard.pitch));
-  if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
+  if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live && pitch.settled, pitch.time);
 };
 
 $('start').addEventListener('click', () => void mic.start());
@@ -120,7 +123,7 @@ function readoutNow(): ReadoutText | null {
   if (measured) return measured;
   const shown = settings.mode === 'spectrum' ? spectrumView.pitch : pitch;
   if (!shown) return null;
-  const words = { tune: tuneReadout, follow: followReadout, measure: movingReadout, spectrum: movingReadout }[settings.mode](shown);
+  const words = { tune: tuneReadout, follow: followReadout, measure: movingReadout, spectrum: movingReadout }[settings.mode](shown as Shown);
   return { detail: `${shown.hz.toFixed(1)} Hz`, fresh: listening && shown.live && !spectrumView.frozen, ...words };
 }
 
@@ -128,11 +131,11 @@ function setText(id: string, text: string): void {
   if ($(id).textContent !== text) $(id).textContent = text;
 }
 
-function tuneReadout({ note, cents }: TrackedPitch) {
-  const state = tuningOf(cents);
+function tuneReadout({ note, cents, tuning }: Shown): Partial<ReadoutText> & Pick<ReadoutText, 'note' | 'text' | 'state'> {
+  if (!tuning) return { note, text: 'Listening…', detail: '', state: 'none' };
   const off = Math.abs(Math.round(cents));
-  const text = { low: `▼ ${off} cents too low`, high: `▲ ${off} cents too high`, good: '✓ In tune' }[state];
-  return { note, text, state };
+  const text = { low: `▼ ${off} cents too low`, high: `▲ ${off} cents too high`, good: '✓ In tune' }[tuning];
+  return { note, text, state: tuning };
 }
 
 /** Names the held note and its average, so vibrato does not make them flicker. In between, shows the moving pitch. */
@@ -164,21 +167,14 @@ function measureReadout(): ReadoutText | null {
   };
 }
 
-/** The old note slides out to the left while the new one slides in. */
+/** Swaps the letter at once. A crossfade would show two notes, one of which does not match the Hz below. */
 function showNote(midi: number): void {
   const { name, octave } = noteName(midi);
-  const incoming = document.createElement('span');
-  incoming.append(name[0]!);
-  if (name.length > 1) incoming.append(Object.assign(document.createElement('sup'), { textContent: name.slice(1) }));
-  incoming.append(Object.assign(document.createElement('sub'), { textContent: String(octave) }));
-  const box = $('note');
-  box.querySelectorAll('.leaving').forEach((old) => old.remove());
-  for (const old of box.children) {
-    old.className = 'leaving';
-    old.ariaHidden = 'true';
-    old.addEventListener('animationend', () => old.remove(), { once: true });
-  }
-  box.append(incoming);
+  const letter = document.createElement('span');
+  letter.append(name[0]!);
+  if (name.length > 1) letter.append(Object.assign(document.createElement('sup'), { textContent: name.slice(1) }));
+  letter.append(Object.assign(document.createElement('sub'), { textContent: String(octave) }));
+  $('note').replaceChildren(letter);
 }
 
 const hzLabel = (held: HeldNote) => `${hzOf(held.pitch).toFixed(1)} Hz`;
@@ -199,7 +195,7 @@ let lastFrame = performance.now();
 function frame(now: number): void {
   const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
   lastFrame = now;
-  if (listening && pitch?.live) {
+  if (listening && pitch?.live && pitch.settled) {
     // Readings arrive in small bursts, so run on the clock between them and never step back.
     edge = Math.max(edge, graph.end + Math.max(0, Math.min(0.1, (now - arrivedAt) / 1000)));
   }
@@ -219,7 +215,7 @@ function frame(now: number): void {
     graph.drawNotes(canvas, edge, view, measuring ? hzLabel : undefined);
     if (measuring) renderCapture();
   } else {
-    zoom.update(pitch?.live ? pitch.cents : null, dt);
+    zoom.update(pitch?.live && pitch.settled ? pitch.cents : null, dt);
     graph.draw(canvas, edge, zoom.range);
   }
   stringRow.render(strings.ticked, pitch?.live ? pitch.note : null);
