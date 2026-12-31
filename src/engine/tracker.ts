@@ -75,6 +75,14 @@ export const followSettings: TrackerSettings = {
   fadedDb: 20,
 };
 
+/** Slides are followed too, because a horn may bend, but with longer windows for low and steady sounds. */
+export const measureSettings: TrackerSettings = {
+  ...followSettings,
+  windowSeconds: 0.085,
+  medianSeconds: 0.1,
+  easeSeconds: 0.08,
+};
+
 /** A doubted shift is still followed this slowly, so constant plucking cannot hide a real one. */
 const DOUBT_EASE_SECONDS = 1.5;
 /** Readings needed before a big shift is believed. The first ones still contain the pluck itself. */

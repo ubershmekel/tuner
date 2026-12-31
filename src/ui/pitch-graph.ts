@@ -1,6 +1,7 @@
-import { HeldNotes, noteName } from '../engine';
+import { HeldNotes, noteName, type HeldNote } from '../engine';
 import { prepare } from './canvas';
 import type { NoteView } from './note-view';
+import { signed } from './text';
 
 export interface GraphPoint {
   time: number;
@@ -40,15 +41,9 @@ const BACKGROUND = '#0d1217';
 
 const pitchOf = (p: GraphPoint): number => p.note + p.cents / 100;
 
-/** Whole cents with a sign, such as +12. */
-export function signed(cents: number): string {
-  const whole = Math.round(cents);
-  return whole === 0 ? '0' : `${whole < 0 ? '−' : '+'}${Math.abs(whole)}`;
-}
-
 /**
  * Pitch over time, newest at the right. Tune draws it around a fixed centre line, so above centre is
- * too high. Follow draws it across a scale of notes. Both share the same history.
+ * too high. Follow and Measure draw it across a scale of notes. All share the same history.
  * Graph time only passes while a note sounds, so silence does not scroll the trace away.
  */
 export class PitchGraph {
@@ -114,8 +109,8 @@ export class PitchGraph {
     return latest === null ? null : { low, high, latest };
   }
 
-  /** Follow: the pitch across notes, with a bar at the average of each held note. */
-  drawNotes(canvas: HTMLCanvasElement, now: number, view: NoteView): void {
+  /** Follow and Measure: the pitch across notes, with a bar at the average of each held note. */
+  drawNotes(canvas: HTMLCanvasElement, now: number, view: NoteView, labelOf: (held: HeldNote) => string = noteLabel): void {
     const { g, w, h } = prepare(canvas);
     const right = w - GUTTER;
     const xOf = (time: number) => right - ((now - time) / SPAN_SECONDS) * right;
@@ -165,8 +160,7 @@ export class PitchGraph {
       g.lineTo(to, y);
       g.stroke();
       // Short notes close together have no room for every label.
-      const { name, octave } = noteName(held.note);
-      const label = `${name}${octave} ${signed((held.pitch - held.note) * 100)}`;
+      const label = labelOf(held);
       const x = Math.min(from, right - g.measureText(label).width - 12);
       if (x < clearOf) continue;
       clearOf = x + g.measureText(label).width + 8;
@@ -284,6 +278,11 @@ export class PitchGraph {
     g.fillText('0', right + 14, h / 2);
     g.textBaseline = 'alphabetic';
   }
+}
+
+function noteLabel(held: HeldNote): string {
+  const { name, octave } = noteName(held.note);
+  return `${name}${octave} ${signed((held.pitch - held.note) * 100)}`;
 }
 
 /** The newest pitch, dimmed when it is only being held. */

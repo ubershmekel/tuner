@@ -4,8 +4,10 @@
 - Mic test page. The owner compared its pitch with another tuner app and they agreed. It now lives in Settings → Mic check.
 - Pitch engine and its tests.
 - Tune mode, with Hz and an optional string row.
-- Follow mode, and the mode picker with captions. The owner has not tried it yet.
+- Follow mode, and the mode picker with captions. The owner is happy with it.
 - Publishing to https://ubershmekel.github.io/tuner/ on every push to `main`.
+
+- Measure mode: averages a held sound, and Capture keeps its pitch, spread and overtones in a list that survives a reload. The owner has not tried it yet.
 
 ## Next
 1. **Owner to confirm Tune on the phone**, especially that E2 and E4 now hold as they fade, and that plucking the same string again no longer nudges the reading.

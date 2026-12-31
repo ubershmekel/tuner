@@ -1,12 +1,14 @@
 import { Mic } from './audio/mic';
 import type { EngineSettings } from './audio/messages';
-import { noteName, withSteadiness, type TrackedPitch } from './engine';
+import { noteName, SoundMeter, withSteadiness, type HeldNote, type TrackedPitch } from './engine';
+import { CaptureList, Captures } from './ui/captures';
 import { Diagnostics } from './ui/diagnostics';
 import { modes, ModePicker, type ModeId } from './ui/modes';
 import { NoteView } from './ui/note-view';
-import { PitchGraph, signed, tuningOf } from './ui/pitch-graph';
+import { PitchGraph, tuningOf } from './ui/pitch-graph';
 import { A4_MAX, A4_MIN, loadSettings, saveSettings } from './ui/settings';
 import { StringProgress, StringRow } from './ui/strings';
+import { signed } from './ui/text';
 import { Zoom } from './ui/zoom';
 
 const SILENCE_MS = 3000;
@@ -18,6 +20,10 @@ const diagnostics = new Diagnostics(mic);
 const graph = new PitchGraph();
 const zoom = new Zoom();
 const noteView = new NoteView();
+/** Measure looks closer than Follow, to show how steady a held sound is. */
+const measureView = new NoteView(1, 0.6);
+let meter = new SoundMeter();
+const captures = new Captures();
 const strings = new StringProgress();
 const stringRow = new StringRow($('strings'));
 const dialog = $<HTMLDialogElement>('settings');
@@ -50,6 +56,7 @@ mic.onStatus = (status) => {
     $('gate-text').textContent = status.reason;
   } else if (listening) {
     pitch = null;
+    meter.restart();
     diagnostics.reset();
     arrivedAt = lastNonZero = performance.now();
   }
@@ -57,34 +64,59 @@ mic.onStatus = (status) => {
 
 mic.onMessage = (m) => {
   diagnostics.add(m);
-  if (m.type === 'spectrum') return;
+  if (m.type === 'spectrum') {
+    if (settings.mode === 'measure') meter.addSpectrum(m.time, m.seconds, m.db, m.binHz);
+    return;
+  }
   const now = performance.now();
   if (m.level > -Infinity) lastNonZero = now;
   arrivedAt = now;
   pitch = m.pitch;
   if (!pitch) return;
   graph.add(pitch);
+  if (settings.mode === 'measure' && pitch.heard) meter.addPitch(pitch.heard.time, hzOf(pitch.heard.pitch));
   if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live, pitch.time);
 };
 
 $('start').addEventListener('click', () => void mic.start());
 
+const hzOf = (midi: number) => settings.a4 * 2 ** ((midi - 69) / 12);
+const midiOf = (hz: number) => 69 + 12 * Math.log2(hz / settings.a4);
+
 let shownNote: number | null = null;
 
 function renderReadout(): void {
-  $('readout').classList.toggle('stale', !listening || !pitch?.live);
-  if (!pitch) {
+  const readout = readoutNow();
+  $('readout').classList.toggle('stale', !readout?.fresh);
+  if (!readout) {
     if (shownNote === null) setText('direction', modes[settings.mode].prompt);
     return;
   }
-  const { note, text, state } = settings.mode === 'follow' ? followReadout(pitch) : tuneReadout(pitch);
+  const { note, text, detail, state } = readout;
   if (note !== shownNote) {
     shownNote = note;
     showNote(note);
   }
   setText('direction', text);
-  setText('hz', `${pitch.hz.toFixed(1)} Hz`);
+  setText('hz', detail);
   $('app').dataset['tuning'] = state;
+}
+
+interface ReadoutText {
+  note: number;
+  text: string;
+  detail: string;
+  state: string;
+  /** False dims it, because it is only being held. */
+  fresh: boolean;
+}
+
+function readoutNow(): ReadoutText | null {
+  const measured = settings.mode === 'measure' ? measureReadout() : null;
+  if (measured) return measured;
+  if (!pitch) return null;
+  const words = { tune: tuneReadout, follow: followReadout, measure: movingReadout }[settings.mode](pitch);
+  return { detail: `${pitch.hz.toFixed(1)} Hz`, fresh: listening && pitch.live, ...words };
 }
 
 function setText(id: string, text: string): void {
@@ -105,6 +137,28 @@ function followReadout({ note, cents }: TrackedPitch) {
   return { note: holding.note, text: `Average ${signed((holding.pitch - holding.note) * 100)} cents`, state: 'average' };
 }
 
+/** Measure, while the pitch is still moving. */
+function movingReadout({ note, cents, hz }: TrackedPitch) {
+  return { note, text: `${hz.toFixed(1)} Hz`, detail: `${signed(cents)} cents`, state: 'none' };
+}
+
+/** The held sound's average. It stays, undimmed, after the sound ends, because it is the result. */
+function measureReadout(): ReadoutText | null {
+  const { measurement } = meter;
+  if (!measurement || (listening && pitch?.live && !meter.holding)) return null;
+  const midi = midiOf(measurement.hz);
+  // A little slack, so an average midway between two notes does not flicker.
+  const note = shownNote !== null && Math.abs(midi - shownNote) < 0.55 ? shownNote : Math.round(midi);
+  const { hz, spreadCents, seconds } = measurement;
+  return {
+    note,
+    text: `Average ${hz.toFixed(2)} Hz`,
+    detail: `${signed((midi - note) * 100, 1)} cents, varies ±${spreadCents.toFixed(1)}, ${seconds.toFixed(1)} s`,
+    state: 'average',
+    fresh: true,
+  };
+}
+
 /** The old note slides out to the left while the new one slides in. */
 function showNote(midi: number): void {
   const { name, octave } = noteName(midi);
@@ -122,6 +176,19 @@ function showNote(midi: number): void {
   box.append(incoming);
 }
 
+const hzLabel = (held: HeldNote) => `${hzOf(held.pitch).toFixed(1)} Hz`;
+
+/** The sound that was captured last, and what it was saved as. */
+let captured: { sound: object | null; name: string } | null = null;
+
+/** Names the pitch it will save, because that may be an earlier sound than the one just heard. */
+function renderCapture(): void {
+  const done = captured !== null && captured.sound === meter.sound;
+  const { measurement } = meter;
+  $<HTMLButtonElement>('capture').disabled = done || !measurement;
+  setText('capture', done ? `Saved as ${captured!.name}` : measurement ? `Capture ${measurement.hz.toFixed(2)} Hz` : 'Capture');
+}
+
 let lastFrame = performance.now();
 
 function frame(now: number): void {
@@ -133,10 +200,13 @@ function frame(now: number): void {
   }
   renderReadout();
   const canvas = $<HTMLCanvasElement>('graph');
-  if (settings.mode === 'follow') {
+  if (settings.mode !== 'tune') {
+    const measuring = settings.mode === 'measure';
+    const view = measuring ? measureView : noteView;
     const extent = graph.extent();
-    if (extent) noteView.update(extent.low, extent.high, extent.latest, dt);
-    graph.drawNotes(canvas, edge, noteView);
+    if (extent) view.update(extent.low, extent.high, extent.latest, dt);
+    graph.drawNotes(canvas, edge, view, measuring ? hzLabel : undefined);
+    if (measuring) renderCapture();
   } else {
     zoom.update(pitch?.live ? pitch.cents : null, dt);
     graph.draw(canvas, edge, zoom.range);
@@ -154,9 +224,33 @@ setInterval(() => {
   }
 }, 500);
 
+// Captures
+const capturesDialog = $<HTMLDialogElement>('captures');
+const captureList = new CaptureList($('capture-list'), captures, renderCaptures);
+
+function renderCaptures(): void {
+  captureList.render(settings.a4);
+  setText('open-captures', `Saved (${captures.list.length})`);
+}
+
+$('capture').addEventListener('click', () => {
+  const { measurement, sound } = meter;
+  const spectrum = meter.spectrum();
+  if (!measurement || !spectrum) return;
+  captured = { sound, name: captures.add(measurement, spectrum).name };
+  renderCaptures();
+});
+$('open-captures').addEventListener('click', () => {
+  renderCaptures();
+  capturesDialog.showModal();
+});
+$('close-captures').addEventListener('click', () => capturesDialog.close());
+renderCaptures();
+
 // Mode and settings
 const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (mode: ModeId) => {
   if (mode === 'tune' && settings.mode !== 'tune') graph.startTune();
+  if (mode === 'measure' && settings.mode !== 'measure') meter = new SoundMeter();
   settings.mode = mode;
   applySettings();
 });
@@ -171,6 +265,7 @@ function applySettings(): void {
   steadiness.value = String(settings.steadiness);
   showStrings.checked = settings.showStrings;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
+  $('measure-controls').hidden = settings.mode !== 'measure';
   $('clear-ticks').hidden = !settings.showStrings;
   mic.configure(engineSettings());
   saveSettings(settings);

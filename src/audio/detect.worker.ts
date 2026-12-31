@@ -35,10 +35,9 @@ function listen(engine: PitchEngine, analyser: SpectrumAnalyser, port: MessagePo
       if (samples) {
         const t1 = performance.now();
         const db = analyser.analyse(samples);
-        send(
-          { type: 'spectrum', db, binHz: analyser.binHz, fftSize: analyser.size, analyseMs: performance.now() - t1 },
-          [db.buffer],
-        );
+        const analyseMs = performance.now() - t1;
+        const seconds = analyser.size / engine.stream.sampleRate;
+        send({ type: 'spectrum', db, binHz: analyser.binHz, time: raw.time, seconds, analyseMs }, [db.buffer]);
       }
     }
   };

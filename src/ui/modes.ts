@@ -1,6 +1,6 @@
-import { followSettings, tuneSettings, type TrackerSettings } from '../engine';
+import { followSettings, measureSettings, tuneSettings, type TrackerSettings } from '../engine';
 
-export type ModeId = 'tune' | 'follow';
+export type ModeId = 'tune' | 'follow' | 'measure';
 
 export interface Mode {
   name: string;
@@ -25,6 +25,13 @@ export const modes: Record<ModeId, Mode> = {
     tracker: followSettings,
     prompt: 'Sing or play',
     graphLabel: 'Pitch over time across notes, with the average of each held note.',
+  },
+  measure: {
+    name: 'Measure',
+    caption: 'Find out what this is',
+    tracker: measureSettings,
+    prompt: 'Hold a note',
+    graphLabel: 'Pitch over time across notes, with the average of each held note in Hz.',
   },
 };
 

@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
+import { isCapture } from '../src/ui/captures';
 import { PitchGraph, tuningOf } from '../src/ui/pitch-graph';
 import { NoteView } from '../src/ui/note-view';
 import { StringProgress } from '../src/ui/strings';
+import { signed } from '../src/ui/text';
 import { Zoom } from '../src/ui/zoom';
 
 function hold(zoom: Zoom, cents: (i: number) => number, frames = 180): number {
@@ -71,6 +73,19 @@ it('does not move the Follow view for a blip', () => {
   expect(graph.extent()).toEqual({ low: 57, high: 57, latest: 57 });
   for (let i = 5; i < 30; i++) add(2 + i / 60, 33);
   expect(graph.extent()).toEqual({ low: 33, high: 57, latest: 33 });
+});
+
+it('writes cents with a sign, and none for zero', () => {
+  expect([12.34, -12.34, 0.2, -0.2].map((c) => signed(c))).toEqual(['+12', '−12', '0', '0']);
+  expect([-12.34, -0.04].map((c) => signed(c, 1))).toEqual(['−12.3', '0.0']);
+});
+
+it('reads back a saved capture and refuses a damaged one', () => {
+  const good = { id: 1, name: 'Horn', hz: 220, spreadCents: 2, seconds: 1, spectrum: { db: [-90, -80], binHz: 2.9 } };
+  expect(isCapture(JSON.parse(JSON.stringify(good)))).toBe(true);
+  for (const bad of [null, 3, {}, { ...good, hz: null }, { ...good, spectrum: undefined }, { ...good, spectrum: { db: [null], binHz: 1 } }]) {
+    expect(isCapture(bad)).toBe(false);
+  }
 });
 
 it('ticks a string only after it is held in tune', () => {

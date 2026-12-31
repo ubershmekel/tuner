@@ -8,6 +8,8 @@ export interface HeldNote {
   pitch: number;
   /** Nearest note, with some slack so an average midway between two does not flicker. */
   note: number;
+  /** The pitches in the average so far. */
+  averaged: number[];
 }
 
 /** About one swing of vibrato, so averaging over it cancels the vibrato. */
@@ -75,7 +77,7 @@ export class HeldNotes {
       const after = mean(this.recent.filter((r) => r.time > split));
       if (Math.abs(after - before) > STEADY) return;
       while (Math.abs(this.recent[0]!.pitch - after) > SCOOP) this.recent.shift();
-      this.current = { from: this.recent[0]!.time, to: time, pitch: after, note: Math.round(after) };
+      this.current = { from: this.recent[0]!.time, to: time, pitch: after, note: Math.round(after), averaged: [] };
       this.area = this.span = 0;
       this.counted = null;
       this.notes.push(this.current);
@@ -108,6 +110,7 @@ export class HeldNotes {
       this.span += dt;
     }
     this.counted = r;
+    this.current!.averaged.push(r.pitch);
   }
 
   private release(): void {

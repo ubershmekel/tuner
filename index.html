@@ -37,12 +37,25 @@
 
       <footer>
         <ul id="strings" aria-label="Guitar strings, ticked once in tune"></ul>
+        <div id="measure-controls" class="controls" hidden>
+          <button id="capture" type="button" disabled>Capture</button>
+          <button id="open-captures" class="secondary" type="button" aria-haspopup="dialog">Saved</button>
+        </div>
       </footer>
     </main>
 
     <dialog id="modes" aria-label="Mode"></dialog>
 
-    <dialog id="settings" aria-labelledby="settings-title">
+    <dialog id="captures" class="sheet" aria-labelledby="captures-title">
+      <header>
+        <h1 id="captures-title">Captures</h1>
+        <button id="close-captures" class="secondary" type="button">Done</button>
+      </header>
+      <div id="capture-list"></div>
+      <p class="hint">×2 is exactly twice the lowest pitch. Levels are relative to the strongest part of each sound, because the mic and browser affect them.</p>
+    </dialog>
+
+    <dialog id="settings" class="sheet" aria-labelledby="settings-title">
       <header>
         <h1 id="settings-title">Settings</h1>
         <button id="close-settings" class="secondary" type="button">Done</button>

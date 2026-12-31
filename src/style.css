@@ -92,8 +92,23 @@ canvas { display: block; width: 100%; }
 #modes strong { display: block; font-size: 1.125rem; }
 #modes span { color: var(--dim); }
 
-/* Settings */
-#settings {
+/* Measure and its captures */
+.controls { display: flex; gap: 0.75rem; max-width: 32rem; margin: 0 auto; padding: 0.75rem 1rem 1rem; }
+.controls > :first-child { flex: 1; }
+.controls button { padding: 0 1rem; font-variant-numeric: tabular-nums; }
+button:disabled { opacity: 0.45; }
+#capture-list article { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+#capture-list .title { display: flex; gap: 0.75rem; margin-bottom: 0.4rem; }
+#capture-list input { flex: 1; min-width: 0; padding: 0; background: none; border: 0; border-bottom: 1px solid #54616d; font-weight: 600; }
+#capture-list strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+#capture-list p { margin: 0 0 0.5rem; color: var(--dim); }
+#capture-list table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#capture-list th { color: var(--dim); font-size: 0.875rem; font-weight: 400; }
+#capture-list :is(th, td) { padding: 0.1rem 0; text-align: right; }
+#capture-list :is(th, td):first-child { text-align: left; }
+
+/* Settings and other full-height dialogs */
+.sheet {
   width: 100%; max-width: 32rem; height: 100dvh; max-height: none; margin: 0 auto; border: 0; color: var(--text); background: #141b22;
   padding: calc(0.75rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) calc(1.25rem + env(safe-area-inset-left));
 }

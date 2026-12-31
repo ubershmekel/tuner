@@ -26,4 +26,12 @@ export type WorkerMessage =
       sampleCount: number;
       arrivedMs: number;
     })
-  | { type: 'spectrum'; db: Float32Array<ArrayBuffer>; binHz: number; fftSize: number; analyseMs: number };
+  | {
+      type: 'spectrum';
+      db: Float32Array<ArrayBuffer>;
+      binHz: number;
+      /** End of the audio it covers, on the same clock as the readings, and how much it covers. */
+      time: number;
+      seconds: number;
+      analyseMs: number;
+    };

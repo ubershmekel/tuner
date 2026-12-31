@@ -74,7 +74,7 @@ export const clips: Clip[] = [
 
 /** Recordings that Tune is not checked against, and why. */
 export const waiting: Record<string, string> = {
-  'horns-test-video.MOV': 'blown horns, checked in follow.test.ts. Also for Measure and Spectrum, which are not built',
+  'horns-test-video.MOV': 'blown horns, checked in follow.test.ts and measure.test.ts',
 };
 
 /**

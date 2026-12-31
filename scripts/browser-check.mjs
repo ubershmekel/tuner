@@ -102,6 +102,44 @@ async function follow() {
   await browser.close();
 }
 
+async function measure() {
+  const { browser, page } = await open('measure', [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(followWav)}`,
+  ]);
+  await page.tap('#open-modes');
+  await page.tap('#modes [data-mode=measure]');
+  console.log('nothing to capture yet:', await page.locator('#capture').isDisabled());
+  await page.tap('#start');
+  let saved = 0;
+  for (let i = 1; i <= 44; i++) {
+    await page.waitForTimeout(500);
+    const button = await text(page, 'capture');
+    if (i % 2 === 0) console.log(`measure ${i / 2}s: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} | ${await text(page, 'hz')} | ${button}`);
+    if (i % 12 === 0) await page.screenshot({ path: `${shots}/measure-${i / 2}.png` });
+    if (saved < 3 && button.startsWith('Capture ')) {
+      await page.tap('#capture');
+      if (++saved === 1) await page.screenshot({ path: `${shots}/measure-saved.png` });
+    }
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}/measure-landscape.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.tap('#open-captures');
+  await page.fill('#capture-list input >> nth=0', 'Long horn');
+  await page.screenshot({ path: `${shots}/captures.png` });
+  await page.tap('#capture-list button >> nth=1');
+  await page.tap('#capture-list button >> nth=1');
+  await page.tap('#close-captures');
+  await page.reload();
+  console.log('captures after deleting one of three and reloading:', await text(page, 'open-captures'));
+  await page.tap('#open-captures');
+  console.log('first one is named:', await page.locator('#capture-list input').first().inputValue());
+  await browser.close();
+}
+
 async function denied() {
   const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
   await page.tap('#start');
@@ -136,6 +174,6 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), follow(), denied(), interrupted()]);
+const results = await Promise.allSettled([listen(), follow(), measure(), denied(), interrupted()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;
