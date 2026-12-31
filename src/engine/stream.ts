@@ -1,3 +1,4 @@
+import { onsets, READINGS_PER_SECOND } from './config';
 import { defaultPitchOptions, PitchDetector, type PitchReading } from './pitch-detector';
 
 export interface StreamReading extends PitchReading {
@@ -5,22 +6,9 @@ export interface StreamReading extends PitchReading {
   time: number;
   /** True on the reading where a pluck or other sudden start is heard. */
   onset: boolean;
+  /** Level in dB of only the newest 1/60 s, to time attacks. */
+  quickLevel: number;
 }
-
-export interface OnsetOptions {
-  /** How far the level must jump within about 80 ms. */
-  riseDb: number;
-  /** Quieter jumps are treated as noise. */
-  minDb: number;
-  /** Shortest time between two onsets, unless the second is louder by overrideDb. */
-  gapSeconds: number;
-  /** Lets a real pluck through just after a finger noise. */
-  overrideDb: number;
-}
-
-export const defaultOnsetOptions: OnsetOptions = { riseDb: 6, minDb: -65, gapSeconds: 0.15, overrideDb: 10 };
-
-const LOOK_BACK = 5;
 
 /** Turns audio chunks of any size into evenly spaced pitch readings. */
 export class PitchStream {
@@ -39,13 +27,11 @@ export class PitchStream {
     readonly sampleRate: number,
     private readonly keep = 16384,
     private windowSeconds = defaultPitchOptions.windowSeconds,
-    readingsPerSecond = 60,
-    private readonly onsetOptions: OnsetOptions = defaultOnsetOptions,
   ) {
     this.detector = new PitchDetector(sampleRate, { windowSeconds });
     if (keep < this.detector.windowSize) throw new Error('keep must cover the detector window');
     this.history = new Float32Array(keep * 4);
-    this.hop = sampleRate / readingsPerSecond;
+    this.hop = sampleRate / READINGS_PER_SECOND;
     this.due = this.detector.windowSize;
   }
 
@@ -79,7 +65,8 @@ export class PitchStream {
     this.upTo = this.end - (this.received - at);
     this.due += this.hop;
     const time = at / this.sampleRate;
-    return { ...this.detector.detect(this.latest(this.detector.windowSize)!), time, onset: this.isOnset(time) };
+    const quickLevel = this.quickLevel();
+    return { ...this.detector.detect(this.latest(this.detector.windowSize)!), time, quickLevel, onset: this.isOnset(time, quickLevel) };
   }
 
   /** The samples leading up to the last reading, or null if there are not enough yet. */
@@ -87,15 +74,18 @@ export class PitchStream {
     return this.upTo >= count ? this.history.subarray(this.upTo - count, this.upTo) : null;
   }
 
-  private isOnset(time: number): boolean {
-    const { riseDb, minDb, gapSeconds, overrideDb } = this.onsetOptions;
+  private quickLevel(): number {
     let energy = 0;
     const n = Math.round(this.hop);
     for (let i = this.upTo - n; i < this.upTo; i++) energy += this.history[i]! ** 2;
-    const db = 10 * Math.log10(energy / n + 1e-12);
-    const jump = this.recentDb.length === LOOK_BACK && db - Math.min(...this.recentDb) > riseDb;
+    return 10 * Math.log10(energy / n + 1e-12);
+  }
+
+  private isOnset(time: number, db: number): boolean {
+    const { riseDb, minDb, gapSeconds, overrideDb, lookBack } = onsets;
+    const jump = this.recentDb.length === lookBack && db - Math.min(...this.recentDb) > riseDb;
     this.recentDb.push(db);
-    if (this.recentDb.length > LOOK_BACK) this.recentDb.shift();
+    if (this.recentDb.length > lookBack) this.recentDb.shift();
     if (!jump || db < minDb) return false;
     if (time - this.lastOnset < gapSeconds && db < this.lastOnsetDb + overrideDb) return false;
     this.lastOnset = time;

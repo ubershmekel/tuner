@@ -1,7 +1,15 @@
+import { followSettings, overtones, room, tracking, tune, tuneSettings, type TuneSettings } from './config';
+import { NoteNamer } from './note-namer';
 import { centsBetween } from './notes';
+import { OvertoneMeter } from './overtones';
+import { median } from './stats';
 import { PitchStream, type StreamReading } from './stream';
+import { StretchMemory } from './stretch';
 import { PartialTracker } from './sustain';
 import { isHarmonicJump, PitchTracker, type TrackedPitch, type TrackerSettings } from './tracker';
+import { TuneTracker, type Ears } from './tune-tracker';
+
+export type EngineModeSettings = TuneSettings | TrackerSettings;
 
 export interface EngineReading {
   /** What the detector heard, before any note lock. */
@@ -10,61 +18,54 @@ export interface EngineReading {
   pitch: TrackedPitch | null;
 }
 
-/** Above this the detector is trusted alone. Below it, the partials give a steadier pitch. */
-const CLEAN = 0.97;
-/** How clearly a partial must stand out to keep showing a note, to bring back a dimmed one, or to start one. */
-const KEEP_DB = 9;
-const REVIVE_DB = 14;
-const START_DB = 14;
-/** Below this the short window is too noisy, so the slower, more sensitive one is used. */
-const SHORT_ENOUGH_DB = 18;
-/** How far the partials may move the pitch in one reading, plus an allowance per second of gap. */
-const STEP_CENTS = 5;
-const STEP_CENTS_PER_SECOND = 100;
-/** How many readings the level is watched over for dampedDb. */
-const DAMPED_READINGS = 8;
-/** Long enough for the damping to pass out of every window. */
-const DAMPED_SECONDS = 0.4;
-const ATTACK_SECONDS = 0.5;
-/** Let a lost note die away before treating what is left as noise. */
-const NOISE_AFTER_SECONDS = 0.5;
-/** The raw pitch may be this far from the smoothed one and still be the same note. */
-const NEAR_CENTS = 60;
-
-/** A moving pitch blurs its own partials, so when following slides a note may start by being this much louder than the room. */
-const LOUDER_DB = 20;
-/** The room's level is the quietest heard, creeping up while no note sounds in case the room gets noisier. */
-const ROOM_START_DB = -50;
-const ROOM_MIN_DB = -75;
-const ROOM_RISE_DB_PER_SECOND = 3;
-
-/** Samples in, steady note out. Combines the detector, the sustain stage and the note lock. */
+/** Samples in, steady note out. Tune has its own tracker. The other modes follow the pitch as it moves. */
 export class PitchEngine {
   readonly stream: PitchStream;
-  readonly tracker: PitchTracker;
-  private readonly partials: PartialTracker;
+  private readonly ears: Ears;
+  private readonly tune: TuneTracker;
+  private readonly tracker: PitchTracker;
+  private settings: EngineModeSettings;
+  private a4: number;
+  private shown: TrackedPitch | null = null;
   private onsetAt = -Infinity;
   private liveAt = -Infinity;
   private peakLevel = -Infinity;
   private lastTime = 0;
-  private levels: number[] = [];
-  private dampedAt = -Infinity;
-  private roomDb = ROOM_START_DB;
+  private roomDb = room.startDb;
   private measuredAt = 0;
   /** The latest believable pitch of the locked note. */
   private hz = 0;
+  /** What the namer called the latest windows, and when the detector last agreed with it. */
+  private names: number[] = [];
+  private agreedAt = -Infinity;
+  /** The detector's latest readings, and how far too high they were. */
+  private heard: number[] = [];
+  private pulls: { note: number; cents: number[] } = { note: 0, cents: [] };
 
-  constructor(sampleRate: number, settings: TrackerSettings, a4 = 440, keep = 16384) {
-    this.partials = new PartialTracker(sampleRate);
-    this.stream = new PitchStream(sampleRate, Math.max(keep, this.partials.longWindow), settings.windowSeconds);
-    this.tracker = new PitchTracker(settings, a4);
+  constructor(sampleRate: number, settings: EngineModeSettings, a4 = 440, keep = 16384) {
+    const partials = new PartialTracker(sampleRate);
+    const meter = new OvertoneMeter(sampleRate);
+    this.stream = new PitchStream(sampleRate, Math.max(keep, partials.longWindow, meter.mostSamples), windowOf(settings));
+    this.ears = { stream: this.stream, namer: new NoteNamer(sampleRate), meter, partials, stretch: new StretchMemory() };
+    this.settings = settings;
+    this.a4 = a4;
+    this.tune = new TuneTracker(this.ears, settings.kind === 'tune' ? settings : tuneSettings, a4);
+    this.tracker = new PitchTracker(settings.kind === 'follow' ? settings : followSettings, a4);
   }
 
   /** Changes mode or settings without losing the current note. */
-  configure(settings: TrackerSettings, a4: number): void {
-    this.stream.setWindow(settings.windowSeconds);
-    this.tracker.settings = settings;
-    this.tracker.a4 = a4;
+  configure(settings: EngineModeSettings, a4: number): void {
+    this.stream.setWindow(windowOf(settings));
+    if (settings.kind !== this.settings.kind && this.shown) {
+      if (settings.kind === 'tune') this.tune.adopt(this.shown);
+      else this.adopt(this.shown);
+    }
+    if (settings.kind === 'tune') this.tune.settings = settings;
+    else this.tracker.settings = settings;
+    if (a4 !== this.a4) this.ears.stretch.clear();
+    this.a4 = this.tracker.a4 = a4;
+    this.tune.setA4(a4);
+    this.settings = settings;
   }
 
   push(chunk: Float32Array): void {
@@ -74,83 +75,156 @@ export class PitchEngine {
   next(): EngineReading | null {
     const raw = this.stream.next();
     if (!raw) return null;
-    const { settings } = this.tracker;
     const dt = raw.time - this.lastTime;
     this.lastTime = raw.time;
     if (raw.onset) {
       this.onsetAt = raw.time;
       this.peakLevel = -Infinity;
-      this.dampedAt = -Infinity;
-      this.levels = [];
     }
-    this.levels.push(raw.level);
-    if (this.levels.length > DAMPED_READINGS) this.levels.shift();
-    if (raw.level < this.levels[0]! - settings.dampedDb) this.dampedAt = raw.time;
     this.peakLevel = Math.max(this.peakLevel, raw.level);
+    const rise = raw.time - this.liveAt > room.noiseAfterSeconds ? room.riseDbPerSecond * dt : 0;
+    this.roomDb = Math.max(room.minDb, Math.min(raw.level, this.roomDb + rise));
 
-    const rise = raw.time - this.liveAt > NOISE_AFTER_SECONDS ? ROOM_RISE_DB_PER_SECOND * dt : 0;
-    this.roomDb = Math.max(ROOM_MIN_DB, Math.min(raw.level, this.roomDb + rise));
-
-    const used = this.improve(raw);
-    const before = this.tracker.lockedNote;
-    const pitch = this.tracker.update(used);
+    const pitch = this.settings.kind === 'tune' ? this.tune.update(raw) : this.track(raw, this.settings);
     if (pitch?.live) {
       this.liveAt = raw.time;
-      if (pitch.note !== before) this.hz = pitch.hz;
-      else if (used.frequency !== null && Math.abs(centsBetween(used.frequency, pitch.hz)) < NEAR_CENTS + settings.glideCents) this.hz = used.frequency;
-      if (used.frequency !== null && used.confidence >= settings.minConfidence) this.measuredAt = raw.time;
-    } else if (raw.time - Math.max(this.liveAt, this.onsetAt) > NOISE_AFTER_SECONDS) {
-      const quiet = this.stream.latest(this.partials.longWindow);
-      if (quiet) this.partials.learnNoise(quiet, dt);
+    } else if (raw.time - Math.max(this.liveAt, this.onsetAt) > room.noiseAfterSeconds) {
+      const quiet = this.stream.latest(this.ears.partials.longWindow);
+      if (quiet) this.ears.partials.learnNoise(quiet, dt);
     }
+    this.shown = pitch;
     return { raw, pitch };
   }
 
+  private adopt(shown: TrackedPitch): void {
+    this.tracker.adopt(shown);
+    this.hz = shown.hz;
+    this.measuredAt = shown.time;
+    this.names = [];
+  }
+
+  private track(raw: StreamReading, settings: TrackerSettings): TrackedPitch | null {
+    const used = this.improve(this.rename(raw), settings);
+    const before = this.tracker.lockedNote;
+    const pitch = this.tracker.update(used);
+    if (pitch?.live) {
+      if (pitch.note !== before) this.hz = pitch.hz;
+      else if (used.frequency !== null && Math.abs(centsBetween(used.frequency, pitch.hz)) < tracking.nearCents + settings.glideCents) this.hz = used.frequency;
+      if (used.frequency !== null && used.confidence >= settings.minConfidence) this.measuredAt = raw.time;
+    }
+    return pitch;
+  }
+
+  /**
+   * Corrects the detector with the note's overtones: the wrong octave, notes too low or high for it, and the
+   * pull of overtones that run sharp.
+   */
+  private rename(raw: StreamReading): StreamReading {
+    const { stream, namer, meter, partials, stretch } = this.ears;
+    const window = stream.latest(namer.windowSize);
+    if (!window) return raw;
+    namer.analyse(window);
+    this.names.push(namer.name(this.a4)?.note ?? 0);
+    if (this.names.length > tracking.namesKept) this.names.shift();
+    const { frequency } = raw;
+    this.heard.push(frequency ?? 0);
+    if (this.heard.length > tracking.steadyReadings) this.heard.shift();
+
+    const latest = this.names.at(-1)!;
+    const locked = this.tracker.lockedNote;
+    const agreed = latest > 0 && this.names.filter((n) => n === latest).length >= tracking.namesAgreeing;
+    // Names scatter as a note fades. Until they agree on another, it is still the note that is shown.
+    const note = agreed ? latest : raw.time - this.liveAt < 0.05 ? locked : null;
+    if (note === null) return raw;
+
+    const keyHz = this.keyHz(note);
+    const off = frequency === null ? Infinity : centsBetween(frequency, keyHz) / 100;
+    const deaf = this.isDeafTo(note);
+    const same = Math.abs(off) < 1;
+    if (same) this.agreedAt = raw.time;
+    if (!deaf && !same && !(agreed && isHarmonicJump(off))) return raw;
+    if (!deaf && !same && raw.time - this.agreedAt < tracking.overruleSeconds) return raw;
+
+    const near = same && !deaf ? frequency! : keyHz;
+    const samples = stream.latest(meter.samplesFor(near));
+    const heard = samples && meter.measure(samples, near, namer);
+    if (!heard || heard.length === 0) return raw;
+    if (raw.time - this.onsetAt < tune.skipSeconds + tune.learnSeconds) stretch.learn(note, heard);
+    if (same && !deaf) return { ...raw, frequency: frequency! * 2 ** (-this.pullOn(note, stretch.combine(note, heard)) / 1200) };
+
+    const quiet = stream.latest(partials.shortWindow);
+    const clear = quiet && partials.estimate(quiet, keyHz);
+    if (!clear || clear.snrDb < (note === locked ? tracking.keepDb : tracking.startDb)) return note === locked ? { ...raw, confidence: 0 } : raw;
+    const age = (keyHz < overtones.lowHz ? overtones.lowWindowSeconds : overtones.windowSeconds) / 2;
+    return { ...raw, frequency: keyHz * 2 ** (stretch.combine(note, heard) / 1200), confidence: 1, age };
+  }
+
+  private keyHz(note: number): number {
+    return this.a4 * 2 ** ((note - 69) / 12);
+  }
+
+  private isDeafTo(note: number): boolean {
+    const hz = this.keyHz(note);
+    return hz < tracking.detectorLowHz || hz > tracking.detectorHighHz;
+  }
+
+  /** How many cents too high the detector reads this note. `cents` is how far below its reading the overtones put the pitch now. */
+  private pullOn(note: number, cents: number): number {
+    if (note !== this.pulls.note) this.pulls = { note, cents: [] };
+    const steady = this.heard.length === tracking.steadyReadings && Math.min(...this.heard) > 0;
+    // Measured while sliding, it would only show that one of the two windows is longer.
+    if (steady && centsBetween(Math.max(...this.heard), Math.min(...this.heard)) < tracking.steadyCents) {
+      this.pulls.cents.push(-cents);
+      if (this.pulls.cents.length > tracking.pullsKept) this.pulls.cents.shift();
+    }
+    return this.pulls.cents.length > 0 ? median(this.pulls.cents) : 0;
+  }
+
   /** Replaces or rejects a reading where the partials know better than the detector. */
-  private improve(raw: StreamReading): StreamReading {
-    const { minConfidence, glideCents, fadedDb } = this.tracker.settings;
+  private improve(raw: StreamReading, { minConfidence, glideCents, fadedDb }: TrackerSettings): StreamReading {
     const { frequency, confidence } = raw;
     const heard = frequency !== null && confidence >= minConfidence;
     const jump = heard && this.hz > 0 ? 12 * Math.log2(frequency / this.hz) : 0;
     const sameNote = heard && this.hz > 0 && Math.abs(jump) < 0.6;
     const faded = raw.level < this.peakLevel - fadedDb;
     const agile = glideCents > 0 && !faded;
-    const clean = heard && (agile || confidence >= CLEAN);
-    // While the level is collapsing even a clean pitch is sagging. The start of a pluck also falls fast, so skip that.
-    const collapsing = raw.time === this.dampedAt && raw.time - this.onsetAt > ATTACK_SECONDS;
-    if (collapsing || (!clean && raw.time - this.dampedAt < DAMPED_SECONDS)) return { ...raw, confidence: 0 };
+    const clean = heard && (agile || confidence >= tracking.clean);
     if (sameNote && clean) return raw;
 
     const leftover = isHarmonicJump(jump) && faded;
-    if (this.hz > 0 && !agile && (!heard || sameNote || confidence < CLEAN || leftover)) {
+    if (this.hz > 0 && !agile && (!heard || sameNote || confidence < tracking.clean || leftover)) {
       const held = this.follow(raw);
       if (held) return held;
     }
-    if (!heard || sameNote || (agile && raw.level > this.roomDb + LOUDER_DB)) return raw;
+    if (!heard || sameNote || (agile && raw.level > this.roomDb + tracking.louderDb)) return raw;
 
     // A different note. Rumble can look periodic, so make sure it stands out from the room.
-    const samples = this.stream.latest(this.partials.shortWindow);
-    const found = samples && this.partials.estimate(samples, frequency);
-    return found && found.snrDb >= START_DB ? raw : { ...raw, confidence: 0 };
+    const { partials } = this.ears;
+    const samples = this.stream.latest(partials.shortWindow);
+    const found = samples && partials.estimate(samples, frequency);
+    return found && found.snrDb >= tracking.startDb ? raw : { ...raw, confidence: 0 };
   }
 
   private follow(raw: StreamReading): StreamReading | null {
     const since = raw.time - this.onsetAt;
-    const { partials, stream } = this;
+    const { partials, stream, stretch } = this.ears;
+    const b = stretch.of(this.tracker.lockedNote ?? 0);
     const rate = stream.sampleRate;
     // Neither window may reach back past the pluck, where another string may still be ringing.
     const short = since > partials.shortWindow / rate + 0.03 ? stream.latest(partials.shortWindow) : null;
-    let best = short && partials.estimate(short, this.hz);
-    if ((!best || best.snrDb < SHORT_ENOUGH_DB) && since > partials.longWindow / rate + 0.03) {
+    let best = short && partials.estimate(short, this.hz, b);
+    if ((!best || best.snrDb < tracking.shortEnoughDb) && since > partials.longWindow / rate + 0.03) {
       const long = stream.latest(partials.longWindow);
-      best = (long && partials.estimate(long, this.hz)) ?? best;
+      best = (long && partials.estimate(long, this.hz, b)) ?? best;
     }
     const live = raw.time - this.liveAt < 0.05;
-    if (!best || best.snrDb < (live ? KEEP_DB : REVIVE_DB)) return null;
-    const step = STEP_CENTS + STEP_CENTS_PER_SECOND * (raw.time - this.measuredAt);
+    if (!best || best.snrDb < (live ? tracking.keepDb : tracking.reviveDb)) return null;
+    const step = tracking.stepCents + tracking.stepCentsPerSecond * (raw.time - this.measuredAt);
     if (Math.abs(centsBetween(best.hz, this.hz)) > step) return null;
     // Only the detector may change the note. What is left of a fading one may not.
     if (Math.abs(this.tracker.centsFromNote(best.hz)) > this.tracker.settings.leaveCents) return null;
     return { ...raw, frequency: best.hz, confidence: 1 };
   }
 }
+
+const windowOf = (settings: EngineModeSettings): number => (settings.kind === 'tune' ? tune.detectorSeconds : settings.windowSeconds);

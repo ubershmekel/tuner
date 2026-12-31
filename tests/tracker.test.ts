@@ -1,13 +1,30 @@
 import { expect, it } from 'vitest';
-import { PitchTracker, tuneSettings, withSteadiness, type TrackedPitch } from '../src/engine';
+import { PitchTracker, tuneSettings, withSteadiness, type TrackedPitch, type TrackerSettings } from '../src/engine';
+
+/** Steadier than any mode needs, to test the note lock by itself. */
+const steady: TrackerSettings = {
+  kind: 'follow',
+  windowSeconds: 0.085,
+  minConfidence: 0.88,
+  minLevel: -75,
+  attackSeconds: 0.1,
+  medianSeconds: 0.1,
+  easeSeconds: 0.08,
+  leaveCents: 65,
+  persistSeconds: 0.045,
+  harmonicPersistSeconds: 0.5,
+  holdSeconds: 0.15,
+  glideCents: 0,
+  fadedDb: 8,
+};
 
 /** Feeds [hz, seconds, confidence] steps at 60 readings a second, with a pluck at the start. */
-function run(steps: [number, number, number?][], tracker = new PitchTracker(tuneSettings)): TrackedPitch[] {
+function run(steps: [number, number, number?][], tracker = new PitchTracker(steady)): TrackedPitch[] {
   const out: TrackedPitch[] = [];
   let i = 0;
   for (const [frequency, seconds, confidence = 1] of steps) {
     for (let n = Math.round(seconds * 60); n > 0; n--, i++) {
-      const p = tracker.update({ time: i / 60, frequency, confidence, level: -30, age: 0, onset: i === 0 });
+      const p = tracker.update({ time: i / 60, frequency, confidence, level: -30, quickLevel: -30, age: 0, onset: i === 0 });
       if (p) out.push(p);
     }
   }
@@ -41,9 +58,10 @@ it('holds the last good pitch and dims when confidence drops', () => {
 });
 
 it('follows the A4 reference', () => {
-  expect(run([[432, 1]], new PitchTracker(tuneSettings, 432)).at(-1)!.cents).toBeCloseTo(0, 5);
+  expect(run([[432, 1]], new PitchTracker(steady, 432)).at(-1)!.cents).toBeCloseTo(0, 5);
 });
 
 it('leaves settings alone at the middle of the Steadiness slider', () => {
+  expect(withSteadiness(steady, 50)).toEqual(steady);
   expect(withSteadiness(tuneSettings, 50)).toEqual(tuneSettings);
 });

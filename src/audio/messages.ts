@@ -1,4 +1,4 @@
-import type { StreamReading, TrackedPitch, TrackerSettings } from '../engine';
+import type { EngineModeSettings, StreamReading, TrackedPitch } from '../engine';
 
 /** Main thread to detection worker. Audio itself arrives on the port, straight from the worklet. */
 export interface WorkerInit {
@@ -8,7 +8,7 @@ export interface WorkerInit {
 
 /** May be sent again at any time while listening. */
 export interface EngineSettings {
-  tracker: TrackerSettings;
+  tracker: EngineModeSettings;
   a4: number;
 }
 

@@ -1,0 +1,52 @@
+import { existsSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { readAudio } from './audio';
+import { folder } from './clip-checks';
+import { play } from './play';
+import { movements, playedNotes, resultsOf } from './played-notes';
+
+interface Extra {
+  /** Finger noises, and the pluck that follows each. */
+  touches?: [number, number][];
+  /** Strings that were retuned, and by how many cents at least. */
+  turns?: [string, number][];
+}
+
+/** The owner's targets for Tune: right note within 0.3 s, and a reading that stays put. `limits` is cents of movement per note. */
+export async function checkSteady(file: string, limitOf: ((name: string) => number) | null, extra: Extra = {}): Promise<void> {
+  const path = `${folder}/${file}`;
+  const audio = existsSync(path) ? await readAudio(path) : null;
+  describe.skipIf(!audio)(`${file}, note by note`, () => {
+    const played = playedNotes[file]!;
+    const readings = audio ? play(audio.samples, audio.sampleRate) : [];
+    const results = audio ? resultsOf(readings, played) : [];
+
+    it.each(played.map(([from, , name], i) => [name, from, i] as const))('%s at %s s is shown within 0.3 s and stays', (name, _, i) => {
+      const { names, shownAfter } = results[i]!;
+      expect(names).toEqual([name]);
+      expect(shownAfter).toBeLessThan(0.3);
+    });
+
+    const moved = movements(results);
+    if (audio) {
+      const rows = [...moved].map(([name, m]) => `${name} ${m.cents.toFixed(1)} (moves ${m.movement.toFixed(2)})`);
+      console.log(`${file}: ${rows.join(', ')}\nslowest to show: ${Math.max(...results.map((r) => r.shownAfter ?? Infinity)).toFixed(2)} s; least time live: ${(100 * Math.min(...results.map((r) => r.live))).toFixed(0)}%`);
+    }
+    const { touches = [], turns = [] } = extra;
+    // A finger landing on a string, just before the real pluck.
+    it.each(touches)('a finger touching the strings at %s s is ignored until the pluck at %s s', (from, pluck) => {
+      const before = readings.filter((r) => r.raw.time < from - 0.03).at(-1)!.pitch!;
+      const during = readings.filter((r) => r.raw.time >= from - 0.03 && r.raw.time < pluck).map((r) => r.pitch!);
+      expect(during.filter((p) => p.onset || p.note !== before.note)).toEqual([]);
+      expect(Math.max(...during.map((p) => Math.abs(p.cents - before.cents)))).toBeLessThan(0.3);
+    });
+    it.each(turns)('%s moves by at least %s cents, because its peg was turned', (name, cents) => {
+      expect(moved.get(name)!.movement).toBeGreaterThan(cents);
+    });
+    if (!limitOf) return;
+    it.each([...new Set(played.map(([, , name]) => name))])('%s does not move', (name) => {
+      const limit = limitOf(name);
+      expect(moved.get(name)!.movement).toBeLessThanOrEqual(limit);
+    });
+  });
+}

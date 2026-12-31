@@ -1,18 +1,12 @@
+import { fading } from './config';
 import { RealFFT } from './fft';
+import { mostStretch, sharpness } from './stretch';
 
 export interface PartialEstimate {
   hz: number;
   /** The clearest partial's power over the noise around it. */
   snrDb: number;
 }
-
-const PARTIALS = 6;
-/** A partial must stand out this much to contribute to the pitch. */
-const USE_DB = 7;
-const SEARCH_CENTS = 40;
-/** Partials further than this from the clearest one belong to something else. */
-const AGREE_CENTS = 12;
-const LEARN_SECONDS = 0.4;
 
 interface View {
   samples: number;
@@ -63,17 +57,18 @@ export class PartialTracker {
       this.noise = this.power.slice();
       return;
     }
-    const mix = 1 - Math.exp(-dt / LEARN_SECONDS);
+    const mix = 1 - Math.exp(-dt / fading.learnSeconds);
     for (let k = 0; k < this.noise.length; k++) this.noise[k]! += (this.power[k]! - this.noise[k]!) * mix;
   }
 
-  /** Measures the pitch near `hz`. Samples may be longWindow or shortWindow long. */
-  estimate(samples: Float32Array, hz: number): PartialEstimate | null {
+  /** Measures the pitch near `hz`. Samples may be longWindow or shortWindow long. `b` is the note's stretch, if known. */
+  estimate(samples: Float32Array, hz: number, b = 0): PartialEstimate | null {
     this.analyse(samples, samples.length === this.longWindow ? this.long : this.short);
     const found: { hz: number; snr: number }[] = [];
-    for (let h = 1; h <= PARTIALS; h++) {
-      const peak = this.peakNear(hz * h);
-      if (peak) found.push({ hz: peak.hz / h, snr: peak.snr });
+    const stretch = mostStretch(69 + 12 * Math.log2(hz / 440));
+    for (let h = 1; h <= fading.partials; h++) {
+      const peak = this.peakNear(hz * h, sharpness(h, stretch));
+      if (peak) found.push({ hz: peak.hz / h / 2 ** (sharpness(h, b) / 1200), snr: peak.snr });
     }
     if (found.length === 0) return null;
     const best = found.reduce((a, b) => (b.snr > a.snr ? b : a));
@@ -81,18 +76,18 @@ export class PartialTracker {
     let weight = 0;
     for (const p of found) {
       const cents = 1200 * Math.log2(p.hz / best.hz);
-      if (Math.abs(cents) > AGREE_CENTS || p.snr < 10 ** (USE_DB / 10)) continue;
+      if (Math.abs(cents) > fading.agreeCents || p.snr < 10 ** (fading.useDb / 10)) continue;
       sum += cents * p.snr;
       weight += p.snr;
     }
     return { hz: weight > 0 ? best.hz * 2 ** (sum / weight / 1200) : best.hz, snrDb: 10 * Math.log10(best.snr) };
   }
 
-  private peakNear(hz: number): { hz: number; snr: number } | null {
+  private peakNear(hz: number, sharp: number): { hz: number; snr: number } | null {
     const { power, binHz } = this;
-    const reach = Math.max(binHz * 1.5, hz * (2 ** (SEARCH_CENTS / 1200) - 1));
+    const reach = Math.max(binHz * 1.5, hz * (2 ** (fading.searchCents / 1200) - 1));
     const from = Math.max(2, Math.ceil((hz - reach) / binHz));
-    const to = Math.min(power.length - 3, Math.floor((hz + reach) / binHz));
+    const to = Math.min(power.length - 3, Math.floor((hz * 2 ** (sharp / 1200) + reach) / binHz));
     let top = 0;
     for (let k = from; k <= to; k++) {
       const isPeak = power[k]! >= power[k - 1]! && power[k]! > power[k + 1]!;

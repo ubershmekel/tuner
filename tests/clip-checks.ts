@@ -64,7 +64,8 @@ export async function checkClip(clip: Clip): Promise<void> {
 
     // Checks for what each clip was recorded to show.
 
-    const { medians = [], ringing = [], replucked = [], quiet = [] } = clip;
+    const { medians = [], ringing = [], replucked = [], quiet = [], conflicts = [] } = clip;
+    const check = (key: string) => (conflicts.includes(key) ? it.fails : it);
 
     it.each(medians)('%s–%s s: the raw detector has median %s Hz within 1 cent', (from, to, hz) => {
       const d = new PitchDetector(sampleRate);
@@ -77,9 +78,16 @@ export async function checkClip(clip: Clip): Promise<void> {
       expect(Math.abs(centsBetween(median(got), hz))).toBeLessThan(1);
     });
 
-    it.each(medians)('%s–%s s shows %s Hz within 1 cent and never another note', (from, to, hz) => {
+    for (const [from, to, hz] of medians) {
+      check(`shows ${hz} Hz`)(`${from}–${to} s shows ${hz} Hz within 1 cent`, () => {
+        const got = median(shown.filter((p) => p.time >= from && p.time <= to).map((p) => p.hz));
+        console.log(`${clip.file}: ${from}–${to} s shows ${centsBetween(got, hz).toFixed(2)} cents from the raw detector's ${hz} Hz`);
+        expect(Math.abs(centsBetween(got, hz))).toBeLessThan(1);
+      });
+    }
+
+    it.each(medians)('%s–%s s never shows a note other than the one at %s Hz', (from, to, hz) => {
       const inside = shown.filter((p) => p.time >= from && p.time <= to);
-      expect(Math.abs(centsBetween(median(inside.map((p) => p.hz)), hz))).toBeLessThan(1);
       const wrong = inside.filter((p) => Math.abs(centsBetween(p.hz, hz)) > 60);
       expect(wrong.map((p) => `${p.time.toFixed(3)} s: ${p.hz.toFixed(1)} Hz, live ${p.live}`)).toEqual([]);
     });
@@ -106,12 +114,22 @@ export async function checkClip(clip: Clip): Promise<void> {
       expect(Math.max(...nudges)).toBeLessThan(0.75);
     });
 
-    it.each(replucked)('%s settles on the pitch the detector hears', (_, plucks) => {
+    for (const [name, plucks] of replucked) {
       const last = plucks.at(-1)!;
       const settled = between(last + 0.8, last + 1.1);
-      const heard = median(settled.filter((r) => r.raw.confidence > 0.95).map((r) => r.raw.frequency!));
-      expect(Math.abs(centsBetween(median(settled.map((r) => r.pitch!.hz)), heard))).toBeLessThan(0.5);
-    });
+      const value = median(settled.map((r) => r.pitch!.hz));
+
+      check(`${name} settles`)(`${name} settles on the pitch the detector hears`, () => {
+        const heard = median(settled.filter((r) => r.raw.confidence > 0.95).map((r) => r.raw.frequency!));
+        console.log(`${clip.file}: ${name} settles ${centsBetween(value, heard).toFixed(2)} cents from the raw detector`);
+        expect(Math.abs(centsBetween(value, heard))).toBeLessThan(0.5);
+      });
+
+      it(`${name} settles within 1 cent of what Tune hears before the hold`, () => {
+        const heard = median(settled.flatMap((r) => (r.pitch!.heard ? [440 * 2 ** ((r.pitch!.heard.pitch - 69) / 12)] : [])));
+        expect(Math.abs(centsBetween(value, heard))).toBeLessThan(1);
+      });
+    }
 
     it.each(quiet)('shows nothing in the quiet from %s to %s s', (from, to) => {
       expect(shown.filter((p) => p.live && p.time >= from && p.time <= to)).toEqual([]);

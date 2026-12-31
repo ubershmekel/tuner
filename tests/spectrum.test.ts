@@ -11,7 +11,7 @@ const spectrumOf = (...tones: [number, number][]) =>
       tones.reduce((sum, [hz, amp]) => sum + amp * Math.sin((2 * Math.PI * hz * i) / RATE), 0),
     ),
   );
-const pitch = (hz: number, live = true): TrackedPitch => ({ time: 0, note: 57, hz, cents: 0, live, onset: false, heard: null });
+const pitch = (hz: number, live = true): TrackedPitch => ({ time: 0, note: 57, hz, cents: 0, live, settled: true, onset: false, heard: null });
 const horn = spectrumOf([220, 0.1], [446, 0.2], [660, 0.05]);
 const other = spectrumOf([300, 0.1], [600, 0.02]);
 

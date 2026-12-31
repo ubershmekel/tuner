@@ -1,11 +1,11 @@
-import { followSettings, measureSettings, tuneSettings, type TrackerSettings } from '../engine';
+import { followSettings, measureSettings, tuneSettings, type EngineModeSettings } from '../engine';
 
 export type ModeId = 'tune' | 'follow' | 'measure' | 'spectrum';
 
 export interface Mode {
   name: string;
   caption: string;
-  tracker: TrackerSettings;
+  tracker: EngineModeSettings;
   /** Shown before the first note. */
   prompt: string;
   graphLabel: string;
