@@ -13,14 +13,20 @@
 
 ## Next
 1. **Owner to confirm Tune by ear and on the phone**, on guitar and piano: is it steady, does it follow a peg quickly enough, and does it sound in tune?
-2. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, slow and quick peg turns while the string rings, and a noisy room.
-3. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
-4. **Owner to try Measure and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
-5. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
+2. **Replace the pass/fail pitch tests with a loss over a large corpus.** The owner has decided that yes/no tests for pitch are wrong, and that no single check should be relied on. A first version is on the local branch `corpus-score` (not pushed, not merged): 601 sounds, made of 432 seeded random ones with known pitch, half of them held out, and the real recordings played plain, at 48 kHz, with hiss, and shifted by known cents. First run: loss 3.08, held-out 3.12, in 99 s. Left to do:
+   - Fix the type error in `score/case.ts` (`findLastIndex` needs a newer `lib`), and get the run under a minute.
+   - Check the scorer itself before trusting it. `Follow: singing` averages 22 cents of error, probably because it compares each reading with the pitch at the end of its window instead of the middle. Look into `left to fade 4` (60.96) too.
+   - Save a baseline (`npm run score -- --save`), then score the old engine (`bf5cf1b`) on the same corpus.
+   - Remove the pitch tests it replaces: `clip-checks`, `clips`, `cuts`, `steady-*`, `keys-*`, `peg-turns`, `plucks`, `synthetic-*`, including the 14 marked `it.fails`. `follow` and `measure` import `folder` from `clip-checks`. Keep yes/no tests for things that are yes or no, such as the display and saved captures. Decide which pitch checks in `follow`, `measure` and `sustain` go too.
+   - GitHub only runs `npm test`, so give it one check that the loss over the made-up sounds has not got clearly worse than the baseline.
+   - Update the test targets in SPEC.md and the "never loosen a test" rule in AGENTS.md to match.
+3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, slow and quick peg turns while the string rings, and a noisy room.
+4. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
+5. **Owner to try Measure and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
+6. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
 ## Open questions for the owner
 - Commit the 16 short clips in `raw-local/flac` (2 MB)? Then GitHub would test real guitar sound before publishing. Listen to them for voices first. To add them: `git add -f raw-local/flac`.
-- Fourteen older checks fail with the new Tune, so they are marked `it.fails` with their limits unchanged. Accept the new values? They compare Tune with the old detector or with single plucks, by a limit of 0.5 or 1 cent. The largest differences are G3 +1.25 and +1.61, B3 +1.65, E2 +1.15 and +1.67, and E4 −1.75 and −2.66 cents. Two causes: Tune now measures each overtone instead of the whole wave, and a held reading may sit up to 2 cents away while it drifts back.
 - A capture is laid over the live spectrum at the level it was recorded, so a horn blown louder sits higher. Line up their strongest peaks instead?
 
 ## Not tested on a real phone
