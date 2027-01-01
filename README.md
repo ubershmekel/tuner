@@ -35,6 +35,8 @@ Browsers only allow the microphone on HTTPS or localhost. To try a build on a ph
 
 `npm run check:browser -- <url> <screenshot folder> <recording.wav> <recording for the other modes.wav>` drives a running copy in your installed Chrome, using a WAV file as the microphone.
 
+`node scripts/share-images.mjs` redraws the picture shown when the link is shared, and `favicon.ico`. Run it after changing `public/favicon.svg`.
+
 Pitch is not tested with pass or fail. `npm run score` plays 374 sounds through the engine: recorded tunings, other recordings, and made-up instruments whose true pitch is known. It adds up what went wrong: wrong notes, lagging behind a peg, skipping over part of a turn, sticking, jumping, needless movement, and cents off. It takes a bit over a minute and compares the result with [score/baseline.json](score/baseline.json), and `npm run score -- --save` makes a new baseline. What each fault costs is in [score/case.ts](score/case.ts). Use it after changing [config.ts](src/engine/config.ts), or to compare needles. [lab/README.md](lab/README.md) explains how to make and train new ones.
 
 `npm test` covers what is yes or no, and checks that the loss over a sample of made-up sounds has not got clearly worse. The guitar and piano recordings are not in the repo. Without them, the tests and the score use only the other sounds.
