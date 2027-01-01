@@ -71,9 +71,9 @@ Tune and Follow share one graph and differ in how it reacts.
 - Say in the UI that levels are relative, because the mic and browser affect them.
 
 ## Spectrogram mode
-**Update:** the owner asked for a spectrogram mode. These details were chosen while building it, and the owner has not confirmed them:
+**Update:** the owner asked for a spectrogram mode. Except where marked, these details were chosen while building it, and the owner has not confirmed them:
 - Time runs left to right over 12 seconds, newest at the right, like the pitch graph. Frequency is vertical, logarithmic, 50 Hz to 8 kHz. Brighter is louder, in one hue.
-- It waits in silence, like the pitch graph, but any sound clearly louder than the room moves it, not only notes. A dotted line marks where silence was left out.
+- **Update:** whether it pauses in silence or always scrolls is a setting, decided by the owner. It pauses by default. Any sound clearly louder than the room moves it, not only notes. A dotted line marks each pause.
 - Brightness covers 60 dB, down from the loudest sound on screen.
 - Freeze, and tap a line for its rough pitch. Exact pitches belong in Spectrum and Follow.
 

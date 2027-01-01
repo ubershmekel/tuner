@@ -16,7 +16,7 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
 - **Follows your hand.** In Tune, the reading moves as soon as you turn the peg, and ignores the wobble of a pluck, a finger on the string, and the fade.
 - **Keeps audio on your device.** No sound is recorded or uploaded. Saved measurements and spectra are stored only in your browser.
 
-Settings has the A4 reference (400 to 480 Hz), how steady the reading is, which of two algorithms moves it in Tune (written by hand, or a tiny neural network), and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
+Settings has the A4 reference (400 to 480 Hz), how steady the reading is, which of two algorithms moves it in Tune (written by hand, or a tiny neural network), whether Spectrogram pauses in silence, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
 
 ## Development
 

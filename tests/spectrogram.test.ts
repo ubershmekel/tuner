@@ -90,6 +90,21 @@ it('waits while nothing sounds, and marks where silence was left out', () => {
   expect(gaps(view)).toBe(1);
 });
 
+it('scrolls through silence if asked to, and can change its mind', () => {
+  const view = new SpectrogramView();
+  view.pauseInSilence = false;
+  add(view, 0, 5, false);
+  expect(view.columns).toHaveLength(5 * COLUMNS_PER_SECOND);
+  expect(gaps(view)).toBe(0);
+  view.pauseInSilence = true;
+  add(view, 5, 2, false);
+  expect(view.columns).toHaveLength(5 * COLUMNS_PER_SECOND);
+  view.pauseInSilence = false;
+  add(view, 7, 1, false);
+  expect(view.columns).toHaveLength(6 * COLUMNS_PER_SECOND + 1);
+  expect(gaps(view)).toBe(1);
+});
+
 it('carries on after the microphone restarts its clock', () => {
   const view = new SpectrogramView();
   add(view, 50, 1, true);

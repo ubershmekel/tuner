@@ -21,13 +21,15 @@ const GUTTER = 46;
 const TAP_REACH = 24;
 
 interface Column {
-  /** Null where silence was left out. */
+  /** Null where the picture paused. */
   levels: Float32Array | null;
   top: number;
 }
 
-/** Spectrogram mode: the spectrum over time, newest at the right. Like the pitch graph, it waits while nothing sounds. */
+/** Spectrogram mode: the spectrum over time, newest at the right. */
 export class SpectrogramView {
+  /** Waits while nothing sounds, like the pitch graph. */
+  pauseInSilence = true;
   pitch: TrackedPitch | null = null;
   columns: Column[] = [];
   /** The level drawn brightest. */
@@ -75,7 +77,7 @@ export class SpectrogramView {
     }
     this.lastTime = time;
     if (sounding) this.heardAt = time;
-    if (time - this.heardAt > TAIL_SECONDS) {
+    if (this.pauseInSilence && time - this.heardAt > TAIL_SECONDS) {
       this.running = false;
       return;
     }

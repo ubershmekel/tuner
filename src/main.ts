@@ -303,6 +303,7 @@ const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (m
 const a4Input = $<HTMLInputElement>('a4');
 const steadiness = $<HTMLInputElement>('steadiness');
 const showStrings = $<HTMLInputElement>('show-strings');
+const pauseInSilence = $<HTMLInputElement>('pause-in-silence');
 
 function applySettings(): void {
   picker.show(settings.mode);
@@ -310,6 +311,7 @@ function applySettings(): void {
   a4Input.value = String(settings.a4);
   steadiness.value = String(settings.steadiness);
   showStrings.checked = settings.showStrings;
+  pauseInSilence.checked = spectrogramView.pauseInSilence = settings.pauseInSilence;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
   $('app').dataset['mode'] = settings.mode;
   $('spectrum-controls').hidden = !overtoneView();
@@ -342,6 +344,10 @@ steadiness.addEventListener('input', () => {
 });
 showStrings.addEventListener('change', () => {
   settings.showStrings = showStrings.checked;
+  applySettings();
+});
+pauseInSilence.addEventListener('change', () => {
+  settings.pauseInSilence = pauseInSilence.checked;
   applySettings();
 });
 $('clear-ticks').addEventListener('click', () => strings.ticked.clear());
