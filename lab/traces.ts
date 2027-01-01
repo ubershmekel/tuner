@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { GlidingNeedle, quantile, type HeardOvertone, type Hearing, type Needle } from '../src/engine';
 import { readAudio } from '../tests/audio';
 import { play } from '../tests/play';
-import { movements, playedNotes, resultsOf } from '../tests/played-notes';
+import { movements, resultsOf } from '../tests/played-notes';
+import { notesOf } from '../tests/recordings';
 import { ringResults, sessions, truePitch, type Displayed } from '../tests/tuning-sessions';
 
 /** One reading: what was on the screen, and what the needle was told. */
@@ -12,7 +13,7 @@ export interface Step {
   note: number | null;
   live: boolean;
   /** The needle's own numbers: which note it is for, and what happened in order. */
-  events: ({ kind: 'begin' | 'interrupt'; needle: number } | { kind: 'hear'; needle: number; flat: HeardOvertone[]; level: number; sinceAttack: number; soft: boolean })[];
+  events: ({ kind: 'begin' | 'interrupt'; needle: number } | { kind: 'shift'; needle: number; cents: number } | { kind: 'hear'; needle: number; flat: HeardOvertone[]; level: number; sinceAttack: number; soft: boolean })[];
 }
 
 export interface Trace {
@@ -42,6 +43,7 @@ export async function record(file: string): Promise<Trace | null> {
       get centre() { return real.centre; },
       get settled() { return real.settled; },
       begin() { events.push({ kind: 'begin', needle }); real.begin(); },
+      shift(cents) { events.push({ kind: 'shift', needle, cents }); real.shift(cents); },
       interrupt() { events.push({ kind: 'interrupt', needle }); real.interrupt(); },
       hear(h: Hearing) {
         events.push({ kind: 'hear', needle, flat: h.flatten(h.heard), level: h.level, sinceAttack: h.sinceAttack, soft: h.soft });
@@ -81,6 +83,7 @@ export function replay(trace: Trace, make: () => Needle): Displayed[] {
     for (const e of events) {
       const needle = of(e.needle);
       if (e.kind === 'hear') needle.hear({ ...e, time, heard: e.flat, combine: (h) => median(h.map((o) => o.cents)), flatten: (h) => h, slowness: 1 });
+      else if (e.kind === 'shift') needle.shift?.(e.cents);
       else if (e.kind === 'interrupt') needle.interrupt();
       else (current = needle).begin();
     }
@@ -90,10 +93,10 @@ export function replay(trace: Trace, make: () => Needle): Displayed[] {
 
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
-/** The part of the score that a needle can change, as scripts/score.ts weighs it. */
+/** The part of the score that a needle can change, weighed as in score/case.ts. */
 export function lossOf(trace: Trace, make: () => Needle): number {
   const shown = replay(trace, make);
-  if (trace.kind === 'holding') return mean([...movements(resultsOf(shown, playedNotes[trace.file]!)).values()].map((m) => m.movement || 0));
+  if (trace.kind === 'holding') return mean([...movements(resultsOf(shown, notesOf(trace.file))).values()].map((m) => m.movement || 0));
   const truths = trace.truths!.map(({ from, pitches }) => (time: number) => pitches[Math.round((time - from) * 60)] ?? NaN);
   const rings = ringResults(shown, truths, sessions[trace.file]!);
   return mean(rings.map((r) => r.wrong * 10 + r.back + r.behind * 5 + r.error));

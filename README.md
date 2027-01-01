@@ -16,7 +16,7 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
 - **Follows your hand.** In Tune, the reading moves as soon as you turn the peg, and ignores the wobble of a pluck, a finger on the string, and the fade.
 - **Keeps audio on your device.** No sound is recorded or uploaded. Saved measurements and spectra are stored only in your browser.
 
-Settings has the A4 reference (400 to 480 Hz), how steady the reading is, which of two algorithms moves it in Tune (written by hand, or a tiny neural network), whether Spectrogram pauses in silence, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
+Settings has the A4 reference (400 to 480 Hz), how steady the reading is, whether Spectrogram pauses in silence, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
 
 ## Development
 
@@ -27,7 +27,7 @@ npm install
 npm run dev      # http://localhost:5180
 npm test
 npm run build    # type-checks, then writes dist/
-npm run score    # one number for how well Tune does; lower is better
+npm run score    # one number for how well the pitch engine does; lower is better
 npm run score -- all   # the same for every version of Tune's needle, side by side
 ```
 
@@ -35,9 +35,9 @@ Browsers only allow the microphone on HTTPS or localhost. To try a build on a ph
 
 `npm run check:browser -- <url> <screenshot folder> <recording.wav> <recording for the other modes.wav>` drives a running copy in your installed Chrome, using a WAV file as the microphone.
 
-`npm run score` plays recorded tunings, other recordings and made-up instruments through Tune, and adds up what went wrong: wrong notes, lagging behind a peg, needless movement, and cents off. It takes about 30 seconds for each needle. Use it to compare changes to [config.ts](src/engine/config.ts), or different needles. [lab/README.md](lab/README.md) explains how to make and train new ones.
+Pitch is not tested with pass or fail. `npm run score` plays 374 sounds through the engine: recorded tunings, other recordings, and made-up instruments whose true pitch is known. It adds up what went wrong: wrong notes, lagging behind a peg, skipping over part of a turn, needless movement, and cents off. It takes a bit over a minute and compares the result with [score/baseline.json](score/baseline.json), and `npm run score -- --save` makes a new baseline. What each fault costs is in [score/case.ts](score/case.ts). Use it after changing [config.ts](src/engine/config.ts), or to compare needles. [lab/README.md](lab/README.md) explains how to make and train new ones.
 
-Some tests use guitar and piano recordings that are not in the repo. They are skipped when the files are missing. The rest use generated sounds.
+`npm test` covers what is yes or no, and checks that the loss over a sample of made-up sounds has not got clearly worse. The guitar and piano recordings are not in the repo. Without them, the tests and the score use only the other sounds.
 
 Every push to `main` is tested and published to GitHub Pages.
 

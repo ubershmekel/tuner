@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { followSettings, HeldNotes, median, PitchEngine, quantile, tuneSettings, type TrackedPitch } from '../src/engine';
 import { readAudio } from './audio';
-import { folder } from './clip-checks';
+import { folder } from './recordings';
 import { play, shownIn } from './play';
 import { voice, VOICE_RATE, type VoiceOptions } from './voice';
 

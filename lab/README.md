@@ -1,12 +1,12 @@
 # Needle lab
 
-Tune has several *needles*: ways to turn what is heard into what is displayed. They share everything else, such as naming the note and measuring its overtones. They are in [src/engine/needles](../src/engine/needles), and Settings offers the ones in [algorithms.ts](../src/ui/algorithms.ts). The app starts with the one named in `tuneSettings`, in [config.ts](../src/engine/config.ts).
+Tune has several *needles*: ways to turn what is heard into what is displayed. They share everything else, such as naming the note and measuring its overtones. They are in [src/engine/needles](../src/engine/needles). The app uses the one named in `tuneSettings`, in [config.ts](../src/engine/config.ts).
 
 | Needle | What it does |
 |---|---|
 | `stepping` | The old one. Waits for a lasting change, then jumps. The owner found it unusable. Kept to compare with |
-| `gliding` | The one the app starts with. Called "Hand-written" in Settings. Always moves, quickly when far away and gently when close. Looks back over 0.17 s |
-| `remembering` | A tiny neural network that remembers the whole note. Trained on made-up strings and the recordings. Scores best, but not on recordings it has never heard, so the app does not start with it. Called "Neural network" in Settings |
+| `gliding` | The one the app uses. Always moves, quickly when far away and gently when close. Looks back over 0.17 s |
+| `remembering` | A tiny neural network that remembers the whole note. Trained on made-up strings and the recordings. Good on ordinary pegs, but loses the pitch in fast slides. The owner tried it on a guitar and did not like it, so the app does not use it |
 
 [docs/TODO.md](../docs/TODO.md) has the results.
 `npm run score -- all` plays every recording and made-up instrument through each of them. That is the score that counts. The tools here are quicker, for working on a needle. They need the recordings in `raw-local`.

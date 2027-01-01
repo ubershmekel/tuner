@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BENDING_CENTS, centsBetween, findPeaks, followSettings, fundamentalIn, nearestMultiple, PitchEngine, SoundMeter, SpectrumAnalyser, strongest, strongestOvertones } from '../src/engine';
 import { readAudio } from './audio';
-import { folder } from './clip-checks';
+import { folder } from './recordings';
 import { tone } from './tone';
 import { voice, VOICE_RATE } from './voice';
 

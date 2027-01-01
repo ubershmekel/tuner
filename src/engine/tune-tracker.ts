@@ -193,8 +193,9 @@ export class TuneTracker {
     }
     // Rumble can look like a note, so make sure this one stands out from the room.
     const short = stream.latest(this.ears.partials.shortWindow);
-    const found = short && this.ears.partials.estimate(short, this.hzOf(leader.note, this.detectedFrom(leader.note, raw) ?? 0));
-    if (found && found.snrDb >= tune.startDb) this.begin(leader.note, time);
+    const heard = this.detectedFrom(leader.note, raw);
+    const found = short && this.ears.partials.estimate(short, this.hzOf(leader.note, heard ?? 0));
+    if (found && found.snrDb >= tune.startDb) this.begin(leader.note, time, heard);
   }
 
   private leader(): { note: number; count: number; share: number; score: number } {
@@ -228,9 +229,9 @@ export class TuneTracker {
     return cents > 100 - tune.leaveCents;
   }
 
-  private begin(note: number, time: number): void {
+  private begin(note: number, time: number, heard: number | null = null): void {
     if (this.attacked === 'quiet') this.acceptAttack();
-    if (this.turnedTo(note, time) && this.carry(note)) return;
+    if (this.turnedTo(note, time, heard) && this.carry(note)) return;
     this.note = note;
     this.startedAt = time - this.attackAt < tune.attackSeconds ? this.attackAt : time - tune.skipSeconds;
     const needle = this.needleFor(note);
@@ -316,11 +317,11 @@ export class TuneTracker {
   }
 
   /** True if a peg took the string to its neighbour, rather than another string being plucked. */
-  private turnedTo(note: number, time: number): boolean {
+  private turnedTo(note: number, time: number, heard: number | null): boolean {
     if (this.note === null || Math.abs(note - this.note) !== 1 || time - this.clearAt > tune.holdSeconds) return false;
     const { value } = this.needleFor(this.note);
-    const nearly = value !== null && Math.abs(value - 100 * (note - this.note)) < tune.nearlyCents;
-    return nearly || time - this.attackAt > tune.attackSeconds;
+    const nearly = value !== null && Math.abs(value - 100 * (note - this.note) - (heard ?? 0)) < tune.nearlyCents;
+    return nearly || (heard === null && time - this.attackAt > tune.attackSeconds);
   }
 
   /** Changes note while a peg turns. True if the needle went along, so the display does not skip or blink. */

@@ -28,9 +28,9 @@ It replaces an app whose readout jumps on every pluck and whose wide green zone 
 - These values are configurable per mode, plus one user-facing "Steadiness" slider.
 - **Update:** keep detecting a fading note for as long as possible while ignoring the noise.
 
-- **Update:** in Tune, **feedback must be immediate**. Every nudge of a peg shows at once, and keeps moving in the direction the peg is turned until it reaches the note. The owner found the version that held still and then jumped unusable. In order: the right note (A0 to C8), follows the peg, steady when nobody touches it, sounds right to the owner, and honest (no verdict until there is one). Being steady must never mean being stuck. Improvement is measured by `npm run score`, in which following a peg, holding still and made-up sounds each count for a third.
+- **Update:** in Tune, **feedback must be immediate**. Every nudge of a peg shows at once, and keeps moving in the direction the peg is turned until it reaches the note. The owner found the version that held still and then jumped unusable. In order: the right note (A0 to C8), follows the peg, steady when nobody touches it, sounds right to the owner, and honest (no verdict until there is one). Being steady must never mean being stuck. Improvement is measured by `npm run score`, in which real tunings, real notes and made-up sounds each count for a third.
 - **Update:** `guitar-tune-up.wav` and `guitar-tune-down.wav` are what a tuning sounds like: each string is plucked again and again and nudged almost only one way.
-- **Update:** there is room for several algorithms, including small neural networks, so they can be compared on the same sounds. See [lab/README.md](../lab/README.md). Settings lets the user choose the hand-written one or the neural one, to compare them on real instruments.
+- **Update:** there is room for several algorithms, including small neural networks, so they can be compared on the same sounds. See [lab/README.md](../lab/README.md). The owner tried the neural one on a real guitar and did not like it, so Settings no longer offers it.
 - **Update:** notes are named by their overtones, and stretched overtones are corrected, in every mode. Only Tune smooths its reading this much. Piano bass about 8 cents flat and treble slightly sharp are normal, and are not corrected.
 - **Update:** a finger touching a string is not a pluck, and a stopped string keeps its last reading, dimmed.
 
@@ -83,14 +83,9 @@ Tune and Follow share one graph and differ in how it reacts.
 - Dark theme, A4 reference adjustable (default 440 Hz), settings remembered.
 
 ## Test targets
-`raw-local/guitar-fixture.wav` (44.1 kHz mono, 33 s). The expected medians, within ±1 cent, are the table in `tests/clips.ts`. With Tune settings:
-- Average frame-to-frame movement under 0.25 cents from 250 ms after each pluck.
-- No wrong octave displayed during the expected windows.
-- The new note appears within 300 ms of changing strings.
-- Synthetic tones with harmonics, at 44.1 and 48 kHz, read within 0.1 cents.
+- **Update:** pitch is judged by one loss over many sounds, real and made up, not by pass or fail. `npm run score` gives it, and lower is better. What each fault costs is in `score/case.ts`: a second of a wrong note is as bad as 10 cents of needless movement. Following a peg counts as much as holding still.
+- Yes-or-no tests are for things that are yes or no, such as the display and saved captures.
 - Detection under 8 ms per reading on a mid-range phone, with the timing shown in a debug panel.
-
-If a target proves unrealistic, show the numbers. Don't loosen the test quietly.
 
 ## Not in version 1
 Reference tone playback, chord detection, accounts, app store builds.

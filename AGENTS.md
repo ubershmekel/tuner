@@ -8,6 +8,7 @@ See [README.md](README.md) for the commands and how the code is organised.
 ## Working rules
 
 - Never loosen a test to make it pass. If a target is unrealistic, show the owner the numbers.
+- Judge pitch by the loss, `npm run score`, not by pass or fail. The owner does not want single limits on pitch: do not add tests like that, or change the engine to get under one. Save a new baseline only with a change whose numbers you show the owner.
 - Never commit anything from `raw-local`.
 - Commit at each working step, but do not push unless asked. A push to `main` publishes the site.
 - Show the owner each mode before starting the next, and say what could not be tested without a real phone.
@@ -29,15 +30,15 @@ It takes about 40 seconds, in real time, so do not run it beside the tests. It u
 
 ## Scoring the pitch engine
 
-`npm run score` prints one loss for Tune, about 30 seconds, and `npm run score -- all` compares every needle. After changing the engine or [config.ts](src/engine/config.ts), compare it with the last score in [docs/TODO.md](docs/TODO.md). The owner treats this as a loss to reduce, not a set of tests that must all pass.
+`npm run score` prints one loss and compares it with `score/baseline.json`, in a bit over a minute. `npm run score -- all` compares every needle, and takes several minutes. Run it after changing the engine or [config.ts](src/engine/config.ts). Held-out sounds are scored apart: if only the main loss improves, the change fits the sounds and not the problem. When the owner describes a fault that the loss does not show, first add a sound that does, to [score/synthetic.ts](score/synthetic.ts) or [score/turning.ts](score/turning.ts).
 
 Never trade following the peg for steadiness. A frozen needle scores well for holding still, and the owner called the version that did that garbage. Before trusting a better score, leave a recording out of the fitting, and plot what is shown against the true pitch. See [lab/README.md](lab/README.md).
 
 ## Recordings
 
-When the owner adds a recording to `raw-local`, list it in [tests/clips.ts](tests/clips.ts) with what it should show. Every clip gets the shared checks: right notes, shown quickly, held steady.
+When the owner adds a recording to `raw-local`, list it in [tests/recordings.ts](tests/recordings.ts) with which note is played when. A whole tuning goes in [tests/tuning-sessions.ts](tests/tuning-sessions.ts) instead. New ones are best marked `heldOut`.
 
-`npm run cut-clips` cuts short FLAC clips, listed in the same file, into `raw-local/flac`. The owner has not decided whether to commit them, so do not. If they say yes, `git add -f raw-local/flac` is all it takes: the tests already look there.
+`npm run cut-clips` cuts short FLAC clips, listed in the same file, into `raw-local/flac`. The owner has not decided whether to commit them, so do not. Nothing reads them yet.
 
 ## Pitch graph
 

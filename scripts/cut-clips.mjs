@@ -1,11 +1,11 @@
-// Cuts the short test clips listed in tests/clips.ts out of the full recordings. Needs ffmpeg.
+// Cuts the short test clips listed in tests/recordings.ts out of the full recordings. Needs ffmpeg.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { cutFolder, cuts } from '../tests/clips.ts';
+import { cutFolder, cuts } from '../tests/recordings.ts';
 
 const folder = `raw-local/${cutFolder}`;
 mkdirSync(folder, { recursive: true });
-for (const { file, source, from, to } of cuts) {
+for (const [file, source, from, to] of cuts) {
   execFileSync('ffmpeg', [
     '-loglevel', 'error', '-y', '-ss', `${from}`, '-t', `${to - from}`, '-i', `raw-local/${source}`,
     // Drops the recording date and device name, and makes the same file every time.

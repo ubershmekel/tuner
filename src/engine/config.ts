@@ -103,7 +103,7 @@ export const glide = {
   /** But not if every overtone is within this of the pitch, because then they leapt together. */
   togetherCents: 6,
   /** Then the noise counts this much less, because it is mostly the peg. */
-  togetherNoise: 0.8,
+  togetherNoise: 0.3,
   /** The display never moves faster than this, in cents per second, so that the eye can follow it through a quick turn. */
   mostSpeed: 360,
   /** So are readings this much quieter than the loudest within slopeSeconds, because a finger is stopping the string. */
@@ -199,7 +199,7 @@ export const tune = {
   sureConfidence: 0.9,
   /** And if it hears the pitch this far from where the needle listens, the needle has lost it. */
   lostCents: 25,
-  /** With the needle this close to the next note, a change to it is a turning peg. */
+  /** With the needle this close to the new pitch, a change to the next note is a turning peg. Otherwise it is another string. */
   nearlyCents: 80,
 
   /**
