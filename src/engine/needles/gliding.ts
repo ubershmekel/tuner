@@ -1,7 +1,8 @@
-import { glide } from '../config';
+import { glide, trust } from '../config';
 import { median } from '../stats';
 import { Doubts } from './doubts';
 import { limit } from './limit';
+import { Trust } from './trust';
 import type { Hearing, Needle } from './needle';
 
 /**
@@ -15,6 +16,7 @@ export class GlidingNeedle implements Needle {
   private newAt = -Infinity;
   private recent: { time: number; cents: number }[] = [];
   private readonly doubts = new Doubts();
+  private readonly trust = new Trust();
 
   centre: number | null = null;
 
@@ -30,24 +32,28 @@ export class GlidingNeedle implements Needle {
     if (this.centre !== null) this.centre += by;
     this.recent = this.recent.map((r) => ({ ...r, cents: r.cents + by }));
     this.doubts.shift(by);
+    this.trust.shift(by);
   }
 
   interrupt(): void {
     this.recent = [];
     this.doubts.reset();
+    this.trust.reset();
   }
 
   hear(hearing: Hearing): void {
-    const now = hearing.combine(hearing.heard);
-    this.move(hearing, now);
+    const each = hearing.flatten(hearing.heard);
+    const { cents: now, unsure } = this.trust.combine(hearing.time, each);
+    this.move(hearing, each.map((o) => o.cents), now, unsure);
     // Listens around what is shown, so that one stray reading cannot lead the next ones astray, but keeps up with a quick peg.
     this.centre = this.doubts.together || this.value === null ? now : this.value;
   }
 
-  private move({ time, heard, flatten, level, sinceAttack, slowness, guardSeconds }: Hearing, now: number): void {
+  private move({ time, level, sinceAttack, slowness }: Hearing, each: number[], now: number, unsure: number): void {
     const dt = Math.min(0.1, time - this.lastTime);
     this.lastTime = time;
-    const doubt = this.doubts.judge(time, now, flatten(heard).map((o) => o.cents), level, guardSeconds);
+    // Waiting until the overtones agree again made the needle stick and then jump, so it never does. Trust has seen to them.
+    const doubt = this.doubts.judge(time, now, each, level, 0);
     if (doubt === 'ignore') return;
     this.recent = this.recent.filter((r) => time - r.time < glide.slopeSeconds);
     this.recent.push({ time, cents: now });
@@ -72,6 +78,7 @@ export class GlidingNeedle implements Needle {
     const jumpy = this.doubts.together ? 1 : 1 + ((Math.max(...straight) - Math.min(...straight)) / glide.jumpyCents) ** 2;
     let seconds = jumpy * glide.farSeconds + ((glide.nearSeconds * bent - glide.farSeconds) * slowness) / (1 + far);
     if (time - this.newAt < glide.newSeconds) seconds = Math.min(seconds, glide.newFollowSeconds);
+    seconds *= 1 + (unsure / trust.unsureCents) ** 2;
     this.value += limit(off * (1 - Math.exp(-dt / seconds)), dt);
   }
 

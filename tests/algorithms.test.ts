@@ -43,7 +43,7 @@ it('uses the designed times until they are changed', () => {
 });
 
 it.each(ids)('%s still shows the note with every time at zero or at its longest', (id) => {
-  for (const values of [{ guard: 0, median: 0, ease: 0 }, { guard: 0.4, median: 0.4, ease: 0.4 }]) {
+  for (const values of [{ median: 0, ease: 0 }, { median: 0.4, ease: 0.4 }]) {
     const last = after(settings[id]!, algorithmOf(id).settings(values, 50)).at(-1)!;
     expect(last).toMatchObject({ note: 57, live: true });
     expect(Math.abs(last.cents)).toBeLessThan(1);

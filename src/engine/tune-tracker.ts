@@ -299,7 +299,6 @@ export class TuneTracker {
       sinceAttack: time - this.attackAt,
       soft: this.attacked === 'soft',
       slowness: this.settings.slowness,
-      guardSeconds: this.settings.guardSeconds,
     };
     const needle = this.needleFor(note);
     needle.hear(hearing);

@@ -1,4 +1,5 @@
 import type { EngineModeSettings, EngineReading } from '../src/engine';
+import { jumpsIn } from './jumps';
 
 /** One note played in a sound, and what Tune should make of it. */
 export interface Span {
@@ -25,8 +26,9 @@ export interface Sound {
   judge?: (readings: EngineReading[]) => Partial<Faults>;
 }
 
-/** Tune's loss is the average of its three groups, because following a peg matters as much as holding still, however many sounds test it. */
-export type Group = 'real tunings' | 'real notes' | 'made up' | 'Follow';
+/** Tune's loss is the average of its groups, because following a peg matters as much as holding still, however many sounds test it. */
+export const groups = ['real tunings', 'real notes', 'made-up pegs', 'made-up notes'] as const;
+export type Group = (typeof groups)[number] | 'Follow';
 
 export interface Case {
   id: string;
@@ -47,8 +49,12 @@ export interface Case {
 export interface Faults {
   /** Seconds showing another note, or none, from GRACE after the attack. */
   wrong: number;
-  /** Seconds until the right note first has a reading. While a peg turns, seconds stuck or well behind it. */
+  /** Seconds until the right note first has a reading. */
   late: number;
+  /** While a peg turns, seconds standing still or well behind it. */
+  stuck: number;
+  /** Cents that the display jumped when the string did not. See jumps.ts. */
+  jumped: number;
   /** Cents between the lowest and highest reading of the same tuning. While a peg turns, cents moved the wrong way. */
   moved: number;
   /** Cents from the true pitch, averaged over the note. */
@@ -63,10 +69,10 @@ export interface Faults {
 
 /**
  * What each fault costs. This is the owner's priorities as numbers: a second of the wrong note is as bad as 10 cents of
- * movement. `error` keeps the needle honest: a frozen reading never moves, but is wrong as soon as a peg is turned.
+ * movement. They tried several settings by hand, and sticking and then jumping bothered them most. `error` keeps the needle honest: a frozen reading never moves, but is wrong as soon as a peg is turned.
  */
-export const COST: Faults = { wrong: 10, late: 5, moved: 1, error: 1, dimmed: 2, ghost: 10, skipped: 0.5 };
-const NONE: Faults = { wrong: 0, late: 0, moved: 0, error: 0, dimmed: 0, ghost: 0, skipped: 0 };
+export const COST: Faults = { wrong: 10, late: 5, stuck: 10, jumped: 2, moved: 1, error: 1, dimmed: 2, ghost: 10, skipped: 0.5 };
+const NONE: Faults = { wrong: 0, late: 0, stuck: 0, jumped: 0, moved: 0, error: 0, dimmed: 0, ghost: 0, skipped: 0 };
 export const FAULTS = Object.keys(COST) as (keyof Faults)[];
 
 const GRACE = 0.3;
@@ -97,6 +103,7 @@ export function judge(readings: EngineReading[], { spans, silent = [], lag = 0, 
   const late: number[] = [];
   const error: number[] = [];
   const dimmed: number[] = [];
+  const jumped: number[] = [];
   const pitches: Result['pitches'] = [];
 
   for (const { from, to, midi, cents, turning, liveUntil } of spans) {
@@ -110,6 +117,8 @@ export function judge(readings: EngineReading[], { spans, silent = [], lag = 0, 
     const good = after.filter((r) => isRight(r) && r.pitch!.settled !== false);
     const shown = good.map((r) => ({ time: r.raw.time, cents: (r.pitch!.note - midi) * 100 + r.pitch!.cents }));
     if (cents) error.push(mean(shown.map((s) => Math.abs(s.cents - cents(s.time - lag)))));
+    // Without the true pitch, nobody knows which moves of a turning peg are real.
+    if (cents || !turning) jumped.push(jumpsIn(readings, from, to, (t) => midi + (cents?.(t) ?? 0) / 100));
     pitches.push(shown.length ? midi + middle(shown.map((s) => s.cents))! / 100 : null);
     if (!turning) {
       const seen = values.get(midi);
@@ -134,6 +143,6 @@ export function judge(readings: EngineReading[], { spans, silent = [], lag = 0, 
   const moved = [...values.values()].map((v) => (v.length ? Math.max(...v) - Math.min(...v) : 0));
   return {
     pitches,
-    faults: { ...NONE, wrong: mean(wrong), late: mean(late), moved: mean(moved), error: mean(error), dimmed: mean(dimmed), ghost: (ghosts * step) / Math.max(1, spans.length) },
+    faults: { ...NONE, wrong: mean(wrong), late: mean(late), jumped: mean(jumped), moved: mean(moved), error: mean(error), dimmed: mean(dimmed), ghost: (ghosts * step) / Math.max(1, spans.length) },
   };
 }

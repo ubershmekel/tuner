@@ -227,7 +227,7 @@ export const synthetic: Case[] = all.flatMap(({ family, make, settings }, f) =>
   Array.from({ length: PER_FAMILY }, (_, i) => ({
     id: `${family} ${i}`,
     family,
-    group: settings ? ('Follow' as const) : ('made up' as const),
+    group: settings ? ('Follow' as const) : (/^peg turned/.test(family) ? 'made-up pegs' as const : 'made-up notes' as const),
     heldOut: i % 2 === 1,
     seconds: 4,
     settings,

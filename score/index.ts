@@ -9,7 +9,7 @@ import { fork } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { tuneSettings } from '../src/engine';
-import { FAULTS, mean, type Case, type Group, type Result } from './case';
+import { FAULTS, groups, mean, type Case, type Result } from './case';
 import { BASELINE, byFamily, cases, compareShifts, contender, contenders, lossesOf, run, total } from './run';
 
 /** A process that runs the sounds it is sent, one at a time. */
@@ -63,7 +63,7 @@ async function compare(names: string[]): Promise<void> {
   const ofTune = cases.filter((c) => c.group !== 'Follow');
   console.table(Object.fromEntries([
     ...families(ofTune).map(([f, group]) => [f, row((l) => byFamily(group, l))]),
-    ...(['real tunings', 'real notes', 'made up'] as Group[]).map((g) => [`ALL ${g}`, row((l) => byFamily(tuned.filter((c) => c.group === g), l))]),
+    ...groups.map((g) => [`ALL ${g}`, row((l) => byFamily(tuned.filter((c) => c.group === g), l))]),
     ['LOSS', row((l) => total(tuned, l))],
     ['HELD-OUT LOSS', row((l) => total(held, l))],
   ]));

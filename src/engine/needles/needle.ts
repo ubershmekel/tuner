@@ -17,8 +17,6 @@ export interface Hearing {
   soft: boolean;
   /** How much steadier than designed the user wants it: 1 is as designed, 2 takes twice as long. */
   slowness: number;
-  /** How long a doubtful reading may be ignored. */
-  guardSeconds: number;
 }
 
 /**

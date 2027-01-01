@@ -1,5 +1,5 @@
 // Made-up strings with rough readings, so that a needle is not fitted only to the owner's quiet room.
-import { glide, type NeedleMaker } from '../src/engine';
+import type { NeedleMaker } from '../src/engine';
 
 const NOISE_CENTS = 0.6;
 
@@ -23,7 +23,7 @@ export function noisyLoss(make: NeedleMaker, seeds = 18): number {
       const truth = size * Math.min(1, Math.max(0, (time - 1.5) / over));
       const cents = truth + NOISE_CENTS * normal();
       const heard = [{ n: 1, cents, db: 0 }];
-      needle.hear({ time, heard, combine: (h) => h[0]!.cents, flatten: (h) => h, level: -20 - 5 * time, sinceAttack: time + 0.15, soft: false, slowness: 1, guardSeconds: glide.doubtSeconds });
+      needle.hear({ time, heard, combine: (h) => h[0]!.cents, flatten: (h) => h, level: -20 - 5 * time, sinceAttack: time + 0.15, soft: false, slowness: 1 });
       if (time < 1 || needle.value === null) continue;
       error += Math.abs(needle.value - truth);
       count++;

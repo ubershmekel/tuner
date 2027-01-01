@@ -5,6 +5,7 @@ import { quickResult, quickStrings, quickTurn, quickTurns, sweep, sweepFrom, swe
 import { folder } from '../tests/recordings';
 import { resample } from '../tests/resample';
 import { ringResults, sessions, truePitch, type Displayed, type Ring } from '../tests/tuning-sessions';
+import { jumpsIn } from './jumps';
 import { mean, type Case, type Faults, type Sound } from './case';
 
 /** Sounds of strings being tuned, where the reading must go along with the peg. */
@@ -14,7 +15,7 @@ function ringFaults(truths: ((time: number) => number)[], tuning: Tuning) {
   return (readings: Displayed[]): Partial<Faults> => {
     const rings = ringResults(readings, truths, tuning);
     const of = (value: (r: (typeof rings)[number]) => number) => mean(rings.map(value));
-    return { wrong: of((r) => r.wrong), late: of((r) => r.behind), moved: of((r) => r.back), error: of((r) => r.error) };
+    return { wrong: of((r) => r.wrong), stuck: of((r) => r.behind), jumped: mean(tuning.rings.map(([from, to], i) => jumpsIn(readings, from, to, truths[i]!))), moved: of((r) => r.back), error: of((r) => r.error) };
   };
 }
 
@@ -29,13 +30,13 @@ async function session(file: string, rate: number): Promise<Sound> {
 function quick(samples: Float32Array, turn: (time: number) => number, midi: number): Sound {
   const judge = (readings: Displayed[]): Partial<Faults> => {
     const { skipped, stuck, error, blank } = quickResult(readings, turn, midi);
-    return { skipped, late: stuck, error, wrong: blank / 60 };
+    return { skipped, stuck, jumped: jumpsIn(readings, 0.2, Infinity, (t) => midi + turn(t) / 100), error, wrong: blank / 60 };
   };
   return { samples, rate: RATE, spans: [], judge };
 }
 
 const RATE = 48000;
-const common = { group: 'made up' as const, heldOut: false };
+const common = { group: 'made-up pegs' as const, heldOut: false };
 
 const quickPegs = (family: string, rough: number): Case[] =>
   Object.entries(quickTurns).flatMap(([name, turn]) => quickStrings.map(([string, hz, midi]) => (

@@ -35,7 +35,7 @@ Browsers only allow the microphone on HTTPS or localhost. To try a build on a ph
 
 `npm run check:browser -- <url> <screenshot folder> <recording.wav> <recording for the other modes.wav>` drives a running copy in your installed Chrome, using a WAV file as the microphone.
 
-Pitch is not tested with pass or fail. `npm run score` plays 374 sounds through the engine: recorded tunings, other recordings, and made-up instruments whose true pitch is known. It adds up what went wrong: wrong notes, lagging behind a peg, skipping over part of a turn, needless movement, and cents off. It takes a bit over a minute and compares the result with [score/baseline.json](score/baseline.json), and `npm run score -- --save` makes a new baseline. What each fault costs is in [score/case.ts](score/case.ts). Use it after changing [config.ts](src/engine/config.ts), or to compare needles. [lab/README.md](lab/README.md) explains how to make and train new ones.
+Pitch is not tested with pass or fail. `npm run score` plays 374 sounds through the engine: recorded tunings, other recordings, and made-up instruments whose true pitch is known. It adds up what went wrong: wrong notes, lagging behind a peg, skipping over part of a turn, sticking, jumping, needless movement, and cents off. It takes a bit over a minute and compares the result with [score/baseline.json](score/baseline.json), and `npm run score -- --save` makes a new baseline. What each fault costs is in [score/case.ts](score/case.ts). Use it after changing [config.ts](src/engine/config.ts), or to compare needles. [lab/README.md](lab/README.md) explains how to make and train new ones.
 
 `npm test` covers what is yes or no, and checks that the loss over a sample of made-up sounds has not got clearly worse. The guitar and piano recordings are not in the repo. Without them, the tests and the score use only the other sounds.
 
@@ -45,7 +45,7 @@ Every push to `main` is tested and published to GitHub Pages.
 
 1. An audio worklet passes microphone samples to a web worker, so detection never blocks the page.
 2. [note-namer.ts](src/engine/note-namer.ts) names the note in every mode, by finding the piano key whose overtones best explain the sound.
-3. Tune: [overtones.ts](src/engine/overtones.ts) measures each overtone by itself, [stretch.ts](src/engine/stretch.ts) allows for stiff strings, whose overtones run sharp, and a needle from [needles](src/engine/needles) decides how the display moves. [tune-tracker.ts](src/engine/tune-tracker.ts) puts them together. Settings also offers the first version, which uses step 4 with `originalSettings`, and a plain FFT, [fft-tuner.ts](src/engine/fft-tuner.ts).
+3. Tune: [overtones.ts](src/engine/overtones.ts) measures each overtone by itself, [stretch.ts](src/engine/stretch.ts) allows for stiff strings, whose overtones run sharp, and a needle from [needles](src/engine/needles) decides how the display moves. [tune-tracker.ts](src/engine/tune-tracker.ts) puts them together. Settings also offers the first version, which uses step 4 with `originalSettings`.
 4. The other modes: [pitch-detector.ts](src/engine/pitch-detector.ts) finds the pitch with the McLeod method, a normalised autocorrelation, [sustain.ts](src/engine/sustain.ts) follows the overtones of a fading note, and [tracker.ts](src/engine/tracker.ts) smooths the reading.
 5. [held.ts](src/engine/held.ts) finds held notes and averages them, for Follow.
 6. [sound-meter.ts](src/engine/sound-meter.ts) averages the spectrum of a held note, and [peaks.ts](src/engine/peaks.ts) finds the overtones in it.

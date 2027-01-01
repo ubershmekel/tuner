@@ -2,8 +2,8 @@ import { glide } from '../config';
 import { median } from '../stats';
 
 /**
- * Tells a turning peg from a finger on the string, or noise. Every needle that moves at once needs this, neural or not:
- * a network only copes with the kinds of touch it was trained on.
+ * Tells a turning peg from a finger on the string, or noise. A network needs it, because it only copes with the kinds of
+ * touch it was trained on. The gliding needle uses it to see if the overtones move together, and if the sound is being stopped.
  */
 export class Doubts {
   /** When the overtones last agreed. */
@@ -27,7 +27,10 @@ export class Doubts {
     this.recent = this.recent.map((r) => ({ ...r, cents: r.cents + by }));
   }
 
-  /** 'ignore' a reading that is not the string's pitch, or 'wait' with one that may be. `each` is the pitch by each overtone. */
+  /**
+   * 'ignore' a reading that is not the string's pitch, or 'wait' with one that may be. `each` is the pitch by each
+   * overtone, and `guardSeconds` the longest to doubt it.
+   */
   judge(time: number, cents: number, each: number[], level: number, guardSeconds: number): 'ignore' | 'wait' | 'believe' {
     // A turning peg moves every overtone together. When they scatter, something is touching the string.
     const scatter = each.length > 1 ? median(each.map((c) => Math.abs(c - cents))) : Infinity;

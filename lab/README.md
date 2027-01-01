@@ -5,12 +5,12 @@ Tune has several *needles*: ways to turn what is heard into what is displayed. T
 | Needle | What it does |
 |---|---|
 | `stepping` | The old one. Waits for a lasting change, then jumps. The owner found it unusable. Kept to compare with |
-| `gliding` | The one the app uses. Always moves, quickly when far away and gently when close. Looks back over 0.17 s |
+| `gliding` | The one the app uses. Always moves, quickly when far away and gently when close. Trusts the steadiest overtones most |
 | `remembering` | A tiny neural network that remembers the whole note. Trained on made-up strings and the recordings. Good on ordinary pegs, but loses the pitch in fast slides. The owner tried it on a guitar and did not like it, so the app does not use it |
 
 [docs/TODO.md](../docs/TODO.md) has the results.
 
-Two algorithms have no needle, and Settings offers them too: `original`, the first version of Tune, and `fft`, a plain FFT with no smoothing. `npm run score -- gliding original fft` compares them. Settings has sliders for their times. To score what somebody likes, add the times: `gliding:0.05` is the finger guard, and `original:0.2:0.08` the median and easing.
+Two algorithms have no needle: `original`, the first version of Tune, which Settings also offers, and `fft`, a plain FFT with no smoothing, which the owner disliked. `npm run score -- gliding original fft` compares them. To score what somebody likes, add the times: `original:0.2:0.08` is its median and easing.
 
 `npm run score -- all` plays every recording and made-up instrument through each needle and algorithm. That is the score that counts. The tools here are quicker, for working on a needle. They need the recordings in `raw-local`.
 

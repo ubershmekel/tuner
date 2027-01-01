@@ -15,70 +15,43 @@
 - Strings about half a note out of tune now appear. B3 45 cents flat used to show nothing at all.
 - **Pitch is judged by one loss**, `npm run score`, over 374 sounds. It replaces the pass/fail pitch tests. A test on GitHub checks that the loss over a sample of made-up sounds has not got clearly worse than `score/baseline.json`.
 - Spectrogram mode: overtones over time, freeze, and tap a line for its pitch. Settings chooses whether it pauses in silence. A column takes about 2 ms on the PC, 30 times a second, and only while this mode is open.
-- **Settings → Tune algorithm** offers three to compare: the rules (`gliding`), the original first version, and a raw FFT with no smoothing. Sliders change their times. See "Original and raw FFT".
+- **Tune no longer waits and then jumps.** The finger guard held the needle for up to 0.2 s. It is gone: each overtone now counts by how steady it has been (`trust.ts`), and the needle slows when they are all unsure.
+- **The loss counts sticking and jumping**, as the owner asked. See "The loss now".
+- Settings → Tune algorithm, folded away at the bottom, offers the rules or the original, whose median and easing have sliders.
 - Measure mode removed. Follow has the same note details, and saves sounds for Spectrum.
 
 ## Next
-1. **Owner to compare the three algorithms on the phone**, and say which feels best, with quick clicks of the peg and wide turns. Then keep one, or soften the rules. Mic check's report names the algorithm and times in use. `nearSeconds` in [config.ts](../src/engine/config.ts) trades steadiness for speed.
-2. **Make the loss feel what the owner feels.** They want sticking and then jumping, time stuck, and average error to count for more. After they have tried the sliders, so that their choice can check the new loss:
-   - Jumping after standing still is not counted at all, except as cents skipped in quick pegs.
-   - Quick pegs with a hand on the string are one of 14 made-up families, which is 2% of the loss. Halving their loss moves the total by less than 0.1.
-3. **Lower the loss where it is highest.** See "The loss now". In order:
-   - A hand resting on the string while the peg turns. The needle stands still for up to half a second, because the overtones no longer agree. The sound is made up, and how rough a real hand is, is a guess: **a recording of it would help most**.
-   - Soft plucks in a noisy room, where the reading wobbles.
+1. **Owner to try the new needle on the phone**, with quick clicks of the peg, a hand on the strings, plucking again after a turn, and strings left to fade. Does it still jump?
+2. **Lower the loss where it is highest.** See "The loss now". In order:
+   - Soft plucks in a noisy room, where a few sounds jump to another note.
+   - Quick pegs, where the needle is 2 to 3 cents behind. A hand on the string is made up, and how rough a real hand is, is a guess: **a recording of it would help most**.
    - Strings left to fade, which drift by about 3 cents.
    - Follow on a wide vibrato, which reads up to 15 cents off. Probably the reading flattens the swing, but nobody has checked.
-4. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
-5. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
-6. **Owner to try Follow's note details and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
-7. **Owner to try Spectrogram.** Are 12 seconds and 60 dB the right amounts?
-8. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
+3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
+4. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
+5. **Owner to try Follow's note details and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
+6. **Owner to try Spectrogram.** Are 12 seconds and 60 dB the right amounts?
+7. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
 ## The loss now
-From `npm run score -- all`. Lower is better. "Made up" is synthesised, so its true pitch is known.
+From `npm run score`. Lower is better. It adds up each sound's faults: what each costs is in `score/case.ts`. Since the owner compared settings by hand, it also counts cents jumped (2 each) and seconds stuck (10 each), and turning pegs are a group of their own. So these are not comparable with older numbers.
 
-| | `stepping`, the oldest | `gliding` as published before | `gliding` now | `remembering`, neural, now |
-|---|---|---|---|---|
-| Guitar tuned up and down | 3.61 | 1.08 | 1.05 | **0.88** |
-| Real notes, held and fading | **1.97** | 2.39 | 2.20 | 2.27 |
-| Made up | 9.55 | 7.19 | **2.38** | 3.68 |
-| — quick pegs | 30.04 | 13.98 | 2.33 | **1.54** |
-| — sliding from 400 to 200 Hz | 50.00 | 40.00 | **8.86** | 26.51 |
-| **Loss** | 5.04 | 3.56 | **1.88** | 2.28 |
-| Held-out made-up sounds | 1.78 | 1.51 | 1.45 | **1.36** |
+| | New needle | Before, guard 0.2 s | Before, guard 0 | Original | Raw FFT |
+|---|---|---|---|---|---|
+| Guitar tuned up and down | 1.32 | **1.09** | 1.42 | 1.89 | 29.74 |
+| Real notes | **2.07** | 2.62 | 5.24 | 5.76 | 27.78 |
+| Made-up pegs | 2.84 | 6.27 | 2.95 | 18.57 | **2.65** |
+| — hand on the string | 3.65 | 20.39 | 5.16 | 26.44 | **3.23** |
+| Made-up notes | **2.31** | 2.39 | 3.32 | 5.07 | 9.60 |
+| **Loss** | **2.14** | 3.09 | 3.23 | 7.82 | 17.44 |
+| Held-out made-up notes | 1.61 | **1.55** | 1.85 | 3.88 | 5.19 |
 
-- The owner suggested the slide from 400 to 200 Hz. It was the first sound to show what they felt.
-- The neural needle gains as much from the repaired guard as `gliding` does, and is better on ordinary pegs. It still loses the pitch in fast slides. It was also trained on these guitar and piano recordings, so its scores there are not a fair win.
-- The fastest slide, 4 s, ends quicker than the needle is allowed to move (`mostSpeed`), so a pure tone at that speed is lost for a moment.
-
-### Original and raw FFT
-The owner suspects the original was better: the reading sometimes sticks at, say, −5 cents and then jumps to +5.
-
-| | Rules | Original | Raw FFT |
-|---|---|---|---|
-| Guitar tuned up and down | **1.05** | 1.70 | 29.54 |
-| Real notes | **2.20** | 4.67 | 14.53 |
-| Made up | **2.39** | 8.88 | 4.46 |
-| **Loss** | **1.88** | 5.08 | 16.17 |
-| Held-out | **1.45** | 4.35 | 4.56 |
-
-- The sticking is real in one case. With a made-up hand on the string and a quick peg, the rules stood still and then jumped 28 times in 12 sounds, and the original 3 times. Most of it is the finger guard in `doubts.ts`, which ignores scattered overtones for up to 0.2 s, and then the needle catches up at 360 cents a second.
-- What the sliders do, in the same 12 sounds and in the whole score:
-
-| | Jumps | Average cents off | Loss, all sounds |
-|---|---|---|---|
-| Rules, guard 0.2 s, as designed | 28 | 5.1 | **1.88** |
-| Rules, guard 0.05 s | 28 | 4.6 | not scored |
-| Rules, guard 0 | 8 | 2.9 | 2.45 |
-| Original, median 0.1 s and easing 0.08 s, as designed | 3 | 5.2 | 5.08 |
-| Original, median 0.2 s and easing 0.08 s | 6 | 7.0 | not scored |
-| Original, both 0.04 s | 2 | 2.6 | 4.88 |
-| Original, both 0 | 0 | 1.4 | 6.12 |
-
-- Without the guard, real notes get worse (3.83 against 2.20), mostly as strings fade or are touched. So the guard is worth keeping, but it should let a turning peg through.
-- In the two recorded tunings no algorithm stuck and jumped while a string rang. The rules jumped 7 times just after a new pluck, and the original 2, because it eases to the new pitch.
-- There the original is about as close to the true pitch: 0.65 cents off against 0.79 tuning up, 0.71 against 0.69 tuning down. But that truth comes from the same detector as the original, which favours it.
-- The original loses wide quick turns, and much of the piano. The raw FFT is the best at quick pegs, and never named a wrong note while a string rang in the tunings, but flickers between names as strings are stopped and plucked.
+- The owner tried all but the new needle on their phone. Guard 0 was the best, "but sometimes jumped". The original was consistent, but every pluck pushed the pitch up. The raw FFT was "hot garbage", so Settings no longer offers it. They could not tell a guard of 0.2 s from 0.4.
+- The loss cannot tell guard 0 from 0.2, though the owner clearly could. One comparison is too little to fit the costs to.
+- Most of the jumps without the guard came as strings fade: one or two overtones stay true while the rest turn to noise, and the median went with the noise.
+- The new needle is slightly worse than the guard of 0.2 s on the recorded tunings (0.1 cent more error) and on held-out notes.
+- The owner suggested the slide from 400 to 200 Hz. The fastest, 4 s, ends quicker than the needle is allowed to move (`mostSpeed`).
+- Follow's loss is higher than before only because jumps now count.
 
 ## Open questions for the owner
 - Commit the 16 short clips in `raw-local/flac` (2 MB)? Then GitHub could test real guitar sound before publishing, once `score/recordings.ts` reads them. Listen to them for voices first.
@@ -86,8 +59,8 @@ The owner suspects the original was better: the reading sometimes sticks at, say
 
 ## Not tested on a real phone
 - Follow, Spectrum, Spectrogram and the mode picker.
-- Tune's repaired needle, the original and the raw FFT.
-- Detection time. It was 0.43 ms on the owner's iPhone in the first version. On the PC, Tune now takes about 2.3 ms, up from 0.7–1.1. The target is under 8 ms on the phone: see Settings → Mic check.
+- Tune's new needle. The one before it was tried on the owner's iPhone.
+- Detection time. It was 0.43 ms on the owner's iPhone in the first version. The last one took 4.7 ms on average there, and 8.0 at most. The target is under 8 ms: see Settings → Mic check.
 - Calls, app switching, locking the phone, and whether the screen stays awake.
 - Android, and Safari itself. The owner's iPhone report came from Chrome on iOS 27.
 
@@ -101,7 +74,7 @@ Every recording and its notes are listed in `tests/recordings.ts` and `tests/tun
 - A pluck bends the string by 1 to 4 cents, mostly sharp, and takes about half a second to settle. Tune shows a little of that.
 - Steadiness costs speed, and the owner prefers speed. In the two recorded tunings the reading is on average 0.8 cents from the true pitch, which was found by also listening to the sound after each moment.
 - A string halfway between two notes used to match neither, and showed an octave too low for 2 s. Overtones may now be up to 55 cents from a note.
-- A finger touching a ringing string moves its overtones by different amounts, and a peg moves them all together. That is how a needle tells them apart (`doubts.ts`).
+- A finger touching a ringing string moves its overtones by different amounts, and a peg moves them all together. `doubts.ts` and `trust.ts` use that.
 - Below 80 Hz the engine listens over 0.19 s instead of 0.09. On a made-up bass, the reading is 3 to 4 cents behind while the peg turns, and the first low E takes about 0.4 s to appear.
 - Handling a guitar before the first pluck can show a low note's name for up to half a second, without a reading. It happened at the start of `guitar-tune-up.wav`.
 - Piano strings from about E4 up have clearly stretched overtones. Guitar strings here do not, and correcting for stretch that is not there shifted B3 by 2 cents, so it is only corrected when it explains most of the disagreement between overtones.

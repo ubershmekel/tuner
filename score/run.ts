@@ -1,6 +1,6 @@
 import { fftSettings, needles, originalSettings, tuneSettings, type EngineModeSettings, type NeedleName } from '../src/engine';
 import { play } from '../tests/play';
-import { judge, lossOf, mean, type Case, type Group, type Result } from './case';
+import { groups, judge, lossOf, mean, type Case, type Result } from './case';
 import { recorded } from './recordings';
 import { synthetic } from './synthetic';
 import { turning } from './turning';
@@ -15,7 +15,7 @@ export const contenders: Record<string, EngineModeSettings> = {
   fft: fftSettings,
 };
 
-/** One of them by name, or with its times changed: `gliding:0.05` is the guard, and `original:0.2:0.08` the median and easing. */
+/** One of them by name, or with its times changed: `original:0.2:0.08` is the median and easing. */
 export function contender(name: string): EngineModeSettings | null {
   const [base, ...times] = name.split(':');
   if (!Object.hasOwn(contenders, base!)) return null;
@@ -23,7 +23,6 @@ export function contender(name: string): EngineModeSettings | null {
   const [first, second] = times.map(Number);
   if (times.length === 0) return settings;
   if (times.some((t) => !(Number(t) >= 0))) return null;
-  if (settings.kind === 'tune' && times.length === 1) return { ...settings, guardSeconds: first! };
   if (settings.kind === 'follow' && times.length === 2) return { ...settings, medianSeconds: first!, easeSeconds: second! };
   return null;
 }
@@ -49,7 +48,6 @@ export const byFamily = (group: Case[], losses: Map<string, number>): number =>
 
 /** Tune's loss. Its groups count the same. */
 export function total(chosen: Case[], losses: Map<string, number>): number {
-  const groups: Group[] = ['real tunings', 'real notes', 'made up'];
   return mean(groups.map((g) => chosen.filter((c) => c.group === g)).filter((g) => g.length > 0).map((g) => byFamily(g, losses)));
 }
 

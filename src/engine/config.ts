@@ -93,7 +93,7 @@ export const glide = {
   /** For this long after a pluck, being sharp counts this much less. */
   bendSeconds: 0.27,
   bendSlows: 1.4,
-  /** Readings whose overtones disagree by this much are ignored, but never for longer than doubtSeconds: some strings are just rough. */
+  /** Readings whose overtones disagree by this much are ignored, but never for longer than doubtSeconds: some strings are just rough. Only the neural needle still does this. */
   scatterCents: 1.55,
   /** Unless that is less than this share of how far they have gone, because a quick peg blurs them a little. */
   scatterShare: 0.3,
@@ -116,6 +116,22 @@ export const glide = {
   slopeSeconds: 0.17,
   slowestTurn: 3,
   mostLeadCents: 2.5,
+};
+
+/** How far to trust each overtone. See needles/trust.ts. */
+export const trust = {
+  /** How long an overtone is remembered for having jumped, and how much sooner a jump is noticed. */
+  seconds: 0.3,
+  quicker: 4,
+  /** What even the steadiest overtone may be off by, and one not heard before. */
+  leastCents: 1.5,
+  newCents: 3,
+  /** An overtone 20 dB below the loudest may be off by this much, because of noise. */
+  faintCents: 3,
+  /** One this far from the rest counts for a quarter. */
+  strayCents: 8,
+  /** Being this unsure, in cents, makes the needle take twice as long. */
+  unsureCents: 2,
 };
 
 /** The old needle, which moves only for a lasting, stable change. See needles/stepping.ts. */
@@ -164,13 +180,11 @@ export interface TuneSettings {
   kind: 'tune';
   /** From the Steadiness slider. 1 is as designed, and 2 takes twice as long to move. */
   slowness: number;
-  /** Replaces glide.doubtSeconds: how long a reading may be doubted. Zero believes everything at once. */
-  guardSeconds: number;
   /** Which needle moves the display. */
   needle: NeedleName;
 }
 
-export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1, guardSeconds: glide.doubtSeconds, needle: 'gliding' };
+export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1, needle: 'gliding' };
 
 /**
  * The first version of Tune, which the owner suspects was better. The pitch comes from the whole wave, by autocorrelation,

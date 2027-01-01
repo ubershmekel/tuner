@@ -1,4 +1,4 @@
-import { fftSettings, glide, originalSettings, tuneSettings, withSteadiness, type EngineModeSettings } from '../engine';
+import { originalSettings, tuneSettings, withSteadiness, type EngineModeSettings } from '../engine';
 
 /** A time in seconds that Settings lets the owner change, to find what feels right. */
 export interface Knob {
@@ -11,13 +11,6 @@ export interface Knob {
 }
 
 export const knobs = {
-  guard: {
-    name: 'Finger guard',
-    hint: 'How long the reading may wait when it suspects a finger or noise. Zero never waits.',
-    max: 0.4,
-    step: 0.05,
-    standard: glide.doubtSeconds,
-  },
   median: {
     name: 'Median',
     hint: 'Shows the middle reading of this long. Removes brief slips, but every move comes about half as long late.',
@@ -50,21 +43,15 @@ interface Algorithm {
 export const algorithms = {
   rules: {
     name: 'Rules',
-    hint: 'Follows each overtone, and ignores what looks like a finger or noise.',
-    knobs: ['guard'],
-    settings: ({ guard }, steadiness) => withSteadiness({ ...tuneSettings, guardSeconds: guard }, steadiness),
+    hint: 'Follows each overtone, and trusts the steadiest most.',
+    knobs: [],
+    settings: (_, steadiness) => withSteadiness(tuneSettings, steadiness),
   },
   original: {
     name: 'Original',
     hint: 'The first version: the pitch of the whole wave (McLeod), lightly smoothed. Uses the times below instead of Steadiness.',
     knobs: ['median', 'ease'],
     settings: ({ median, ease }) => ({ ...originalSettings, medianSeconds: median, easeSeconds: ease }),
-  },
-  fft: {
-    name: 'Raw FFT',
-    hint: 'Whatever each FFT says, with no smoothing. It will jitter, and Steadiness does nothing.',
-    knobs: [],
-    settings: () => fftSettings,
   },
 } satisfies Record<string, Algorithm>;
 
