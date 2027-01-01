@@ -3,8 +3,8 @@ import type { EngineSettings, ToWorker, WorkerMessage } from './messages';
 
 export type MicStatus =
   | { state: 'idle' | 'starting' | 'listening' }
-  /** Everything is released. Calling start() again is the way back. */
-  | { state: 'stopped'; reason: string };
+  /** Everything is released. Calling start() again is the way back, unless only reloading the page can help. */
+  | { state: 'stopped'; reason: string; reload: boolean };
 
 /** What we ask for. Browsers may ignore it, so the page shows what they report instead. */
 export const requestedProcessing = {
@@ -26,6 +26,12 @@ interface Session {
   worker?: Worker;
   wakeLock?: WakeLockSentinel | undefined;
 }
+
+/**
+ * File names change with each publish and the old files are deleted, so a page left open since before one
+ * cannot load its worker, however often it tries. Reloading gets the new names.
+ */
+const NOT_LOADED = 'Part of the app could not be loaded. There may be a new version, or no connection. Reload the page to go on.';
 
 /** Longest gap in the audio before we call it stopped. */
 const STALL_MS = 2000;
@@ -81,7 +87,12 @@ export class Mic {
 
       // Created after the mic opens, because opening it can change the hardware rate on iPhone.
       const context = (session.context = new AudioContext());
-      await context.audioWorklet.addModule(workletUrl);
+      try {
+        await context.audioWorklet.addModule(workletUrl);
+      } catch {
+        if (current()) this.stop(NOT_LOADED, true);
+        return;
+      }
       if (!current()) return;
 
       const worker = (session.worker = new Worker(new URL('./detect.worker.ts', import.meta.url), { type: 'module' }));
@@ -91,7 +102,10 @@ export class Mic {
         this.onMessage(data);
       };
       worker.onerror = (e) => {
-        if (current()) this.stop(`Pitch detection crashed: ${e.message || 'unknown error'}`);
+        if (!current()) return;
+        // A crash has a message. A script that failed to load has none, and the console says nothing either.
+        if (e.message) this.stop(`Pitch detection crashed: ${e.message}`);
+        else this.stop(NOT_LOADED, true);
       };
 
       const node = new AudioWorkletNode(context, 'capture', { numberOfInputs: 1, numberOfOutputs: 1 });
@@ -133,9 +147,9 @@ export class Mic {
     };
   }
 
-  stop(reason: string): void {
+  stop(reason: string, reload = false): void {
     this.release();
-    this.onStatus({ state: 'stopped', reason });
+    this.onStatus({ state: 'stopped', reason, reload });
   }
 
   private release(): void {

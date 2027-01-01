@@ -39,6 +39,8 @@ const verdict = new Verdict();
 /** What is on the screen. The letter, verdict, Hz and graph are all drawn from this, in the same frame. */
 let pitch: Shown | null = null;
 let listening = false;
+/** The start button reloads the page, because starting again cannot work. */
+let mustReload = false;
 let lastNonZero = 0;
 
 let arrivedAt = 0;
@@ -58,6 +60,7 @@ function overtoneView(): SpectrumView | SpectrogramView | null {
 
 mic.onStatus = (status) => {
   listening = status.state === 'listening';
+  mustReload = status.state === 'stopped' && status.reload;
   const gate = $('gate');
   const start = $<HTMLButtonElement>('start');
   gate.hidden = listening;
@@ -67,7 +70,7 @@ mic.onStatus = (status) => {
     start.textContent = 'Starting…';
     $('gate-text').textContent = 'Allow the microphone if the browser asks.';
   } else if (status.state === 'stopped') {
-    start.textContent = 'Restart';
+    start.textContent = mustReload ? 'Reload' : 'Restart';
     $('gate-text').textContent = status.reason;
   } else if (listening) {
     pitch = null;
@@ -100,7 +103,7 @@ mic.onMessage = (m) => {
   if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live && pitch.settled, pitch.time);
 };
 
-$('start').addEventListener('click', () => void mic.start());
+$('start').addEventListener('click', () => (mustReload ? location.reload() : void mic.start()));
 
 let shownNote: number | null = null;
 

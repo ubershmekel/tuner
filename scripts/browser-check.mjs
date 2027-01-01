@@ -429,7 +429,27 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), algorithms(), follow(), noteDetails(), spectrum(), spectrogram('guitar', wav), spectrogram('horn', followWav), denied(), interrupted()]);
+/**
+ * Takes away the worker script, like a publish does to a page that was already open, then brings it back.
+ * The worklet cannot be checked this way: Chrome waits for ever when Playwright answers for it, though not on a real 404.
+ */
+async function outdated() {
+  const { browser, page } = await open('outdated', ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
+  const gone = '**/*detect.worker*';
+  await page.route(gone, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.tap('#start');
+  await page.locator('#start', { hasText: 'Reload' }).waitFor({ timeout: 10000 });
+  console.log('worker missing:', await text(page, 'gate-text'));
+  await page.unroute(gone);
+  await Promise.all([page.waitForEvent('load'), page.tap('#start')]);
+  await page.tap('#start');
+  await page.waitForTimeout(3000);
+  assert(await page.locator('#gate').isHidden(), 'not listening after Reload');
+  console.log('listening after Reload: true');
+  await browser.close();
+}
+
+const results = await Promise.allSettled([listen(), algorithms(), follow(), noteDetails(), spectrum(), spectrogram('guitar', wav), spectrogram('horn', followWav), denied(), interrupted(), outdated()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 // A failed check leaves its browser open, which would keep this running for ever.
 process.exit(results.some((r) => r.status === 'rejected') ? 1 : 0);
