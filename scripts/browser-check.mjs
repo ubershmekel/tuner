@@ -352,6 +352,32 @@ async function spectrogram(name, file) {
   await browser.close();
 }
 
+/** Tunes with each algorithm in turn, changed while the strings sound. */
+async function algorithms() {
+  const { browser, page } = await open('algorithms', [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(wav)}`,
+  ]);
+  await page.tap('#start');
+  const choices = page.locator('#algorithm label');
+  console.log('algorithms:', (await choices.allTextContents()).join(', '));
+  const count = await choices.count();
+  for (let i = 0; i < count; i++) {
+    await page.tap('#open-settings');
+    await choices.nth(i).scrollIntoViewIfNeeded();
+    await choices.nth(i).tap();
+    await page.screenshot({ path: `${shots}/algorithm-${i}-setting.png` });
+    await page.tap('#close-settings');
+    await page.waitForTimeout(8000);
+    await page.screenshot({ path: `${shots}/algorithm-${i}.png` });
+    console.log(`algorithm ${i}: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`);
+  }
+  await page.reload();
+  assert.ok(await page.locator('#algorithm input').nth(count - 1).isChecked(), 'The choice should be remembered');
+  await browser.close();
+}
+
 async function denied() {
   const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
   await page.tap('#start');
@@ -386,7 +412,7 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), follow(), noteDetails(), spectrum(), spectrogram('guitar', wav), spectrogram('horn', followWav), denied(), interrupted()]);
+const results = await Promise.allSettled([listen(), algorithms(), follow(), noteDetails(), spectrum(), spectrogram('guitar', wav), spectrogram('horn', followWav), denied(), interrupted()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 // A failed check leaves its browser open, which would keep this running for ever.
 process.exit(results.some((r) => r.status === 'rejected') ? 1 : 0);

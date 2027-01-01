@@ -1,4 +1,5 @@
-import { followSettings, overtones, room, tracking, tune, tuneSettings, type TuneSettings } from './config';
+import { followSettings, overtones, room, tracking, tune, tuneSettings, type PlainFftSettings, type TuneSettings } from './config';
+import { FftTuner } from './fft-tuner';
 import { NoteNamer } from './note-namer';
 import { centsBetween } from './notes';
 import { OvertoneMeter } from './overtones';
@@ -10,7 +11,7 @@ import { PartialTracker } from './sustain';
 import { isHarmonicJump, PitchTracker, type TrackedPitch, type TrackerSettings } from './tracker';
 import { TuneTracker, type Ears } from './tune-tracker';
 
-export type EngineModeSettings = TuneSettings | TrackerSettings;
+export type EngineModeSettings = TuneSettings | TrackerSettings | PlainFftSettings;
 
 export interface EngineReading {
   /** What the detector heard, before any note lock. */
@@ -27,6 +28,7 @@ export class PitchEngine {
   private readonly ears: Ears;
   private readonly tune: TuneTracker;
   private readonly tracker: PitchTracker;
+  private readonly fft: FftTuner;
   private settings: EngineModeSettings;
   private a4: number;
   private shown: TrackedPitch | null = null;
@@ -36,6 +38,9 @@ export class PitchEngine {
   private lastTime = 0;
   private roomDb = room.startDb;
   private measuredAt = 0;
+  /** The latest levels, and when a hand last stopped the string. Only for the original Tune. */
+  private levels: number[] = [];
+  private dampedAt = -Infinity;
   /** The latest believable pitch of the locked note. */
   private hz = 0;
   /** What the namer called the latest windows, and when the detector last agreed with it. */
@@ -55,6 +60,7 @@ export class PitchEngine {
     this.a4 = a4;
     this.tune = new TuneTracker(this.ears, settings.kind === 'tune' ? settings : tuneSettings, a4, needle);
     this.tracker = new PitchTracker(settings.kind === 'follow' ? settings : followSettings, a4);
+    this.fft = new FftTuner(this.ears.namer, a4);
   }
 
   /** Changes mode or settings without losing the current note. */
@@ -62,12 +68,12 @@ export class PitchEngine {
     this.stream.setWindow(windowOf(settings));
     if (settings.kind !== this.settings.kind && this.shown) {
       if (settings.kind === 'tune') this.tune.adopt(this.shown);
-      else this.adopt(this.shown);
+      else if (settings.kind === 'follow') this.adopt(this.shown);
     }
     if (settings.kind === 'tune') this.tune.configure(settings);
-    else this.tracker.settings = settings;
+    else if (settings.kind === 'follow') this.tracker.settings = settings;
     if (a4 !== this.a4) this.ears.stretch.clear();
-    this.a4 = this.tracker.a4 = a4;
+    this.a4 = this.tracker.a4 = this.fft.a4 = a4;
     this.tune.setA4(a4);
     this.settings = settings;
   }
@@ -84,12 +90,14 @@ export class PitchEngine {
     if (raw.onset) {
       this.onsetAt = raw.time;
       this.peakLevel = -Infinity;
+      this.dampedAt = -Infinity;
+      this.levels = [];
     }
     this.peakLevel = Math.max(this.peakLevel, raw.level);
     const rise = raw.time - this.liveAt > room.noiseAfterSeconds ? room.riseDbPerSecond * dt : 0;
     this.roomDb = Math.max(room.minDb, Math.min(raw.level, this.roomDb + rise));
 
-    const pitch = this.settings.kind === 'tune' ? this.tune.update(raw) : this.track(raw, this.settings);
+    const pitch = this.hear(raw, this.settings);
     if (pitch?.live) {
       this.liveAt = raw.time;
     } else if (raw.time - Math.max(this.liveAt, this.onsetAt) > room.noiseAfterSeconds) {
@@ -100,6 +108,13 @@ export class PitchEngine {
     return { raw, pitch, sounding: pitch?.live === true || raw.level > this.roomDb + room.soundDb };
   }
 
+  private hear(raw: StreamReading, settings: EngineModeSettings): TrackedPitch | null {
+    if (settings.kind === 'tune') return this.tune.update(raw);
+    if (settings.kind === 'follow') return this.track(raw, settings);
+    const loud = raw.level > this.roomDb + room.soundDb;
+    return this.fft.update(raw, loud ? this.stream.latest(this.ears.namer.windowSize) : null);
+  }
+
   private adopt(shown: TrackedPitch): void {
     this.tracker.adopt(shown);
     this.hz = shown.hz;
@@ -108,7 +123,7 @@ export class PitchEngine {
   }
 
   private track(raw: StreamReading, settings: TrackerSettings): TrackedPitch | null {
-    const used = this.improve(this.rename(raw), settings);
+    const used = settings.original ? this.improve(this.hush(raw, settings.original), settings) : this.improve(this.rename(raw), settings);
     const before = this.tracker.lockedNote;
     const pitch = this.tracker.update(used);
     if (pitch?.live) {
@@ -117,6 +132,16 @@ export class PitchEngine {
       if (used.frequency !== null && used.confidence >= settings.minConfidence) this.measuredAt = raw.time;
     }
     return pitch;
+  }
+
+  /** Ignores a string while a hand stops it, because then even a clear pitch sags. */
+  private hush(raw: StreamReading, { dampedDb, dampedReadings, dampedSeconds, attackSeconds }: NonNullable<TrackerSettings['original']>): StreamReading & { damped?: boolean } {
+    this.levels.push(raw.level);
+    if (this.levels.length > dampedReadings) this.levels.shift();
+    if (raw.level < this.levels[0]! - dampedDb) this.dampedAt = raw.time;
+    const clean = raw.frequency !== null && raw.confidence >= tracking.clean;
+    const collapsing = raw.time === this.dampedAt && raw.time - this.onsetAt > attackSeconds;
+    return collapsing || (!clean && raw.time - this.dampedAt < dampedSeconds) ? { ...raw, confidence: 0, damped: true } : raw;
   }
 
   /**
@@ -185,7 +210,8 @@ export class PitchEngine {
   }
 
   /** Replaces or rejects a reading where the partials know better than the detector. */
-  private improve(raw: StreamReading, { minConfidence, glideCents, fadedDb }: TrackerSettings): StreamReading {
+  private improve(raw: StreamReading & { damped?: boolean }, { minConfidence, glideCents, fadedDb }: TrackerSettings): StreamReading {
+    if (raw.damped) return raw;
     const { frequency, confidence } = raw;
     const heard = frequency !== null && confidence >= minConfidence;
     const jump = heard && this.hz > 0 ? 12 * Math.log2(frequency / this.hz) : 0;
@@ -212,7 +238,7 @@ export class PitchEngine {
   private follow(raw: StreamReading): StreamReading | null {
     const since = raw.time - this.onsetAt;
     const { partials, stream, stretch } = this.ears;
-    const b = stretch.of(this.tracker.lockedNote ?? 0);
+    const b = this.tracker.settings.original ? 0 : stretch.of(this.tracker.lockedNote ?? 0);
     const rate = stream.sampleRate;
     // Neither window may reach back past the pluck, where another string may still be ringing.
     const short = since > partials.shortWindow / rate + 0.03 ? stream.latest(partials.shortWindow) : null;
@@ -231,4 +257,4 @@ export class PitchEngine {
   }
 }
 
-const windowOf = (settings: EngineModeSettings): number => (settings.kind === 'tune' ? tune.detectorSeconds : settings.windowSeconds);
+const windowOf = (settings: EngineModeSettings): number => (settings.kind === 'follow' ? settings.windowSeconds : tune.detectorSeconds);

@@ -1,4 +1,4 @@
-import type { NeedleMaker } from '../src/engine';
+import { fftSettings, needles, originalSettings, tuneSettings, type EngineModeSettings, type NeedleName } from '../src/engine';
 import { play } from '../tests/play';
 import { judge, lossOf, mean, type Case, type Group, type Result } from './case';
 import { recorded } from './recordings';
@@ -8,9 +8,16 @@ import { turning } from './turning';
 export const cases: Case[] = [...turning, ...recorded, ...synthetic];
 export const BASELINE = 'score/baseline.json';
 
-export async function run(c: Case, needle?: NeedleMaker): Promise<Result> {
+/** Everything that can be compared: each needle, and the algorithms that have none. */
+export const contenders: Record<string, EngineModeSettings> = {
+  ...Object.fromEntries((Object.keys(needles) as NeedleName[]).map((needle) => [needle, { ...tuneSettings, needle }])),
+  original: originalSettings,
+  fft: fftSettings,
+};
+
+export async function run(c: Case, settings: EngineModeSettings = tuneSettings): Promise<Result> {
   const sound = await c.make();
-  return judge(play(sound.samples, sound.rate, c.settings, needle), sound);
+  return judge(play(sound.samples, sound.rate, c.settings ?? settings), sound);
 }
 
 /** Adds the error of shifted recordings, which needs the results of both. */

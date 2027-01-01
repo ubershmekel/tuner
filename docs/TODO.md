@@ -15,10 +15,11 @@
 - Strings about half a note out of tune now appear. B3 45 cents flat used to show nothing at all.
 - **Pitch is judged by one loss**, `npm run score`, over 374 sounds. It replaces the pass/fail pitch tests. A test on GitHub checks that the loss over a sample of made-up sounds has not got clearly worse than `score/baseline.json`.
 - Spectrogram mode: overtones over time, freeze, and tap a line for its pitch. Settings chooses whether it pauses in silence. A column takes about 2 ms on the PC, 30 times a second, and only while this mode is open.
+- **Settings → Tune algorithm** offers three to compare: the rules (`gliding`), the original first version, and a raw FFT with no smoothing. See "Original and raw FFT".
 - Measure mode removed. Follow has the same note details, and saves sounds for Spectrum.
 
 ## Next
-1. **Owner to try Tune on the phone again**, with quick clicks of the peg and wide turns. `nearSeconds` in [config.ts](../src/engine/config.ts) trades steadiness for speed.
+1. **Owner to compare the three algorithms on the phone**, and say which feels best, with quick clicks of the peg and wide turns. Then keep one, or soften the rules. `nearSeconds` in [config.ts](../src/engine/config.ts) trades steadiness for speed.
 2. **Lower the loss where it is highest.** See "The loss now". In order:
    - A hand resting on the string while the peg turns. The needle stands still for up to half a second, because the overtones no longer agree. The sound is made up, and how rough a real hand is, is a guess: **a recording of it would help most**.
    - Soft plucks in a noisy room, where the reading wobbles.
@@ -47,13 +48,29 @@ From `npm run score -- all`. Lower is better. "Made up" is synthesised, so its t
 - The neural needle gains as much from the repaired guard as `gliding` does, and is better on ordinary pegs. It still loses the pitch in fast slides. It was also trained on these guitar and piano recordings, so its scores there are not a fair win.
 - The fastest slide, 4 s, ends quicker than the needle is allowed to move (`mostSpeed`), so a pure tone at that speed is lost for a moment.
 
+### Original and raw FFT
+The owner suspects the original was better: the reading sometimes sticks at, say, −5 cents and then jumps to +5.
+
+| | Rules | Original | Raw FFT |
+|---|---|---|---|
+| Guitar tuned up and down | **1.05** | 1.70 | 29.54 |
+| Real notes | **2.20** | 4.67 | 14.53 |
+| Made up | **2.39** | 8.88 | 4.46 |
+| **Loss** | **1.88** | 5.08 | 16.17 |
+| Held-out | **1.45** | 4.35 | 4.56 |
+
+- The sticking is real in one case. With a made-up hand on the string and a quick peg, the rules stood still and then jumped 28 times in 12 sounds, and the original 3 times. The likely cause is `doubts.ts`, which ignores scattered overtones for up to 0.2 s, and then the needle catches up at 360 cents a second.
+- In the two recorded tunings no algorithm stuck and jumped while a string rang. The rules jumped 7 times just after a new pluck, and the original 2, because it eases to the new pitch.
+- There the original is about as close to the true pitch: 0.65 cents off against 0.79 tuning up, 0.71 against 0.69 tuning down. But that truth comes from the same detector as the original, which favours it.
+- The original loses wide quick turns, and much of the piano. The raw FFT is the best at quick pegs, and never named a wrong note while a string rang in the tunings, but flickers between names as strings are stopped and plucked.
+
 ## Open questions for the owner
 - Commit the 16 short clips in `raw-local/flac` (2 MB)? Then GitHub could test real guitar sound before publishing, once `score/recordings.ts` reads them. Listen to them for voices first.
 - A capture is laid over the live spectrum at the level it was recorded, so a horn blown louder sits higher. Line up their strongest peaks instead?
 
 ## Not tested on a real phone
 - Follow, Spectrum, Spectrogram and the mode picker.
-- Tune's repaired needle.
+- Tune's repaired needle, the original and the raw FFT.
 - Detection time. It was 0.43 ms on the owner's iPhone in the first version. On the PC, Tune now takes about 2.3 ms, up from 0.7–1.1. The target is under 8 ms on the phone: see Settings → Mic check.
 - Calls, app switching, locking the phone, and whether the screen stays awake.
 - Android, and Safari itself. The owner's iPhone report came from Chrome on iOS 27.

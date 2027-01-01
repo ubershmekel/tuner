@@ -2,30 +2,29 @@
  * One number for how well the pitch engine does over every sound we have. Lower is better.
  *   npm run score                       compares it with score/baseline.json
  *   npm run score -- --save             makes this the new baseline
- *   npm run score -- gliding stepping   compares these needles for Tune side by side, or `all` of them
+ *   npm run score -- gliding stepping   compares these algorithms for Tune side by side, or `all` of them
  */
 import { fork } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { tuneSettings, type NeedleName } from '../src/engine';
-import { needles } from '../src/engine/needles';
+import { tuneSettings } from '../src/engine';
 import { FAULTS, mean, type Case, type Group, type Result } from './case';
-import { BASELINE, byFamily, cases, compareShifts, lossesOf, run, total } from './run';
+import { BASELINE, byFamily, cases, compareShifts, contenders, lossesOf, run, total } from './run';
 
 /** A process that runs the sounds it is sent, one at a time. */
-function work(needle: NeedleName): void {
+function work(name: string): void {
   process.on('message', async (id: string) => {
     const c = cases.find((other) => other.id === id)!;
-    process.send!(await run(c, c.settings ? undefined : needles[needle]));
+    process.send!(await run(c, contenders[name]));
   });
 }
 
 /** Shares the sounds out among the processor's cores, the longest first, so they all finish together. */
-async function resultsOf(needle: string): Promise<Map<string, Result>> {
+async function resultsOf(name: string): Promise<Map<string, Result>> {
   const todo = [...cases].sort((a, b) => b.seconds - a.seconds);
   const results = new Map<string, Result>();
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, () => new Promise<void>((done, fail) => {
-    const worker = fork(process.argv[1]!, ['--work', needle]);
+    const worker = fork(process.argv[1]!, ['--work', name]);
     let current: Case | undefined;
     const next = () => {
       current = todo.shift();
@@ -44,10 +43,10 @@ async function resultsOf(needle: string): Promise<Map<string, Result>> {
 }
 
 async function main(names: string[], save: boolean): Promise<void> {
-  const unknown = names.filter((n) => n !== 'all' && !Object.hasOwn(needles, n));
-  if (unknown.length > 0) throw new Error(`No needle called ${unknown.join(', ')}. There are ${Object.keys(needles).join(', ')}.`);
+  const unknown = names.filter((n) => n !== 'all' && !Object.hasOwn(contenders, n));
+  if (unknown.length > 0) throw new Error(`Nothing called ${unknown.join(', ')}. There are ${Object.keys(contenders).join(', ')}.`);
   const start = performance.now();
-  if (names.length > 0) await compare(names.includes('all') ? Object.keys(needles) : names);
+  if (names.length > 0) await compare(names.includes('all') ? Object.keys(contenders) : names);
   else await score(save);
   console.log(`${cases.length} sounds in ${((performance.now() - start) / 1000).toFixed(0)} s`);
 }
@@ -106,5 +105,5 @@ async function score(save: boolean): Promise<void> {
 }
 
 const args = process.argv.slice(2);
-if (args[0] === '--work') work(args[1] as NeedleName);
+if (args[0] === '--work') work(args[1]!);
 else await main(args.filter((a) => !a.startsWith('--')), args.includes('--save'));

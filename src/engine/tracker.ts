@@ -1,4 +1,4 @@
-import { tracking, type TuneSettings } from './config';
+import { tracking, type PlainFftSettings, type TuneSettings } from './config';
 import { median } from './stats';
 import type { StreamReading } from './stream';
 
@@ -30,10 +30,16 @@ export interface TrackerSettings {
    * When following slides, also how far before the partials are used, because they are too slow for a moving pitch.
    */
   fadedDb: number;
+  /**
+   * Listens as the first version of Tune did: notes are not checked against their overtones, and the pitch is ignored for
+   * dampedSeconds once the level has dropped by dampedDb within dampedReadings, unless a pluck was less than attackSeconds ago.
+   */
+  original?: { dampedDb: number; dampedReadings: number; dampedSeconds: number; attackSeconds: number };
 }
 
 /** Applies the 0..100 Steadiness slider. 50 leaves the mode as designed. */
-export function withSteadiness<T extends TrackerSettings | TuneSettings>(settings: T, steadiness: number): T {
+export function withSteadiness<T extends TrackerSettings | TuneSettings | PlainFftSettings>(settings: T, steadiness: number): T {
+  if (settings.kind === 'fft') return settings;
   const scale = 4 ** ((steadiness - 50) / 50);
   if (settings.kind === 'tune') return { ...settings, slowness: settings.slowness * scale };
   return { ...settings, medianSeconds: settings.medianSeconds * scale, easeSeconds: settings.easeSeconds * scale };

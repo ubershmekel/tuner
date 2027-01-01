@@ -170,6 +170,46 @@ export interface TuneSettings {
 
 export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1, needle: 'gliding' };
 
+/**
+ * The first version of Tune, which the owner suspects was better. The pitch comes from the whole wave, by autocorrelation,
+ * and is only smoothed: a median over 0.1 s, then a little easing. It uses the tracker that the other modes share.
+ */
+export const originalSettings: TrackerSettings = {
+  kind: 'follow',
+  windowSeconds: 0.085,
+  minConfidence: 0.88,
+  minLevel: -75,
+  attackSeconds: 0.1,
+  medianSeconds: 0.1,
+  easeSeconds: 0.08,
+  leaveCents: 65,
+  persistSeconds: 0.045,
+  harmonicPersistSeconds: 0.5,
+  holdSeconds: 0.15,
+  glideCents: 0,
+  fadedDb: 8,
+  original: { dampedDb: 5, dampedReadings: 8, dampedSeconds: 0.4, attackSeconds: 0.5 },
+};
+
+/** Tune with one FFT and nothing else. It has nothing to set. */
+export interface PlainFftSettings {
+  kind: 'fft';
+}
+export const fftSettings: PlainFftSettings = { kind: 'fft' };
+
+/** See fft-tuner.ts. */
+export const plainFft = {
+  minHz: 25,
+  /** Overtones looked at, and how much less each counts than the one below it. That keeps it from answering an octave too low. */
+  overtones: 6,
+  fade: 0.84,
+  matchCents: 35,
+  /** Less of the sound than this in one series of overtones is not a note. */
+  share: 0.7,
+  leaveCents: 60,
+  holdSeconds: 0.1,
+};
+
 /** Tune mode as a whole. See tune-tracker.ts. */
 export const tune = {
   /** Window of the plain detector, which Tune only runs to report raw readings in Mic check. */

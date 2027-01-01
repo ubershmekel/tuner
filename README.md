@@ -16,7 +16,7 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
 - **Follows your hand.** In Tune, the reading moves as soon as you turn the peg, and ignores the wobble of a pluck, a finger on the string, and the fade.
 - **Keeps audio on your device.** No sound is recorded or uploaded. Saved measurements and spectra are stored only in your browser.
 
-Settings has the A4 reference (400 to 480 Hz), how steady the reading is, whether Spectrogram pauses in silence, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
+Settings has the A4 reference (400 to 480 Hz), how steady the reading is, which algorithm Tune uses, whether Spectrogram pauses in silence, and an optional row of guitar strings that get ticked off once they are in tune. If something seems wrong, **Mic check** in Settings shows what the microphone is picking up.
 
 ## Development
 
@@ -28,7 +28,7 @@ npm run dev      # http://localhost:5180
 npm test
 npm run build    # type-checks, then writes dist/
 npm run score    # one number for how well the pitch engine does; lower is better
-npm run score -- all   # the same for every version of Tune's needle, side by side
+npm run score -- all   # the same for every version of Tune, side by side
 ```
 
 Browsers only allow the microphone on HTTPS or localhost. To try a build on a phone, run `npm run phone` and open `https://<your computer's IP>:5443` on the same network. The certificate is self-signed, so the browser will warn you first.
@@ -45,7 +45,7 @@ Every push to `main` is tested and published to GitHub Pages.
 
 1. An audio worklet passes microphone samples to a web worker, so detection never blocks the page.
 2. [note-namer.ts](src/engine/note-namer.ts) names the note in every mode, by finding the piano key whose overtones best explain the sound.
-3. Tune: [overtones.ts](src/engine/overtones.ts) measures each overtone by itself, [stretch.ts](src/engine/stretch.ts) allows for stiff strings, whose overtones run sharp, and a needle from [needles](src/engine/needles) decides how the display moves. [tune-tracker.ts](src/engine/tune-tracker.ts) puts them together.
+3. Tune: [overtones.ts](src/engine/overtones.ts) measures each overtone by itself, [stretch.ts](src/engine/stretch.ts) allows for stiff strings, whose overtones run sharp, and a needle from [needles](src/engine/needles) decides how the display moves. [tune-tracker.ts](src/engine/tune-tracker.ts) puts them together. Settings also offers the first version, which uses step 4 with `originalSettings`, and a plain FFT, [fft-tuner.ts](src/engine/fft-tuner.ts).
 4. The other modes: [pitch-detector.ts](src/engine/pitch-detector.ts) finds the pitch with the McLeod method, a normalised autocorrelation, [sustain.ts](src/engine/sustain.ts) follows the overtones of a fading note, and [tracker.ts](src/engine/tracker.ts) smooths the reading.
 5. [held.ts](src/engine/held.ts) finds held notes and averages them, for Follow.
 6. [sound-meter.ts](src/engine/sound-meter.ts) averages the spectrum of a held note, and [peaks.ts](src/engine/peaks.ts) finds the overtones in it.

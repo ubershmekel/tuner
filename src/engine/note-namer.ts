@@ -30,7 +30,7 @@ export class NoteNamer {
   private readonly re: Float64Array;
   private readonly im: Float64Array;
 
-  constructor(sampleRate: number) {
+  constructor(readonly sampleRate: number) {
     this.windowSize = Math.round(sampleRate * naming.windowSeconds);
     let size = 4;
     while (size < this.windowSize * 1.9) size *= 2;

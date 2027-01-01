@@ -1,6 +1,7 @@
 import { Mic } from './audio/mic';
 import type { EngineSettings } from './audio/messages';
 import { measureHeldNote, noteName, SoundMeter, withSteadiness, type HeldNote, type TrackedPitch } from './engine';
+import { algorithms, type AlgorithmId } from './ui/algorithms';
 import { CaptureList, Captures, type Capture } from './ui/captures';
 import { Diagnostics } from './ui/diagnostics';
 import { modes, ModePicker, type ModeId } from './ui/modes';
@@ -20,7 +21,7 @@ const SILENCE_MS = 3000;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = loadSettings();
 const mic = new Mic(engineSettings());
-const diagnostics = new Diagnostics(mic);
+const diagnostics = new Diagnostics(mic, () => algorithms[settings.algorithm].name);
 const graph = new PitchGraph();
 const zoom = new Zoom();
 const noteView = new NoteView();
@@ -45,7 +46,8 @@ let arrivedAt = 0;
 let edge = 0;
 
 function engineSettings(): EngineSettings {
-  return { tracker: withSteadiness(modes[settings.mode].tracker, settings.steadiness), a4: settings.a4, spectrogram: settings.mode === 'spectrogram' };
+  const tracker = settings.mode === 'tune' ? algorithms[settings.algorithm].settings : modes[settings.mode].tracker;
+  return { tracker: withSteadiness(tracker, settings.steadiness), a4: settings.a4, spectrogram: settings.mode === 'spectrogram' };
 }
 
 /** The view of the modes that show overtones, or null in the others. */
@@ -302,6 +304,17 @@ const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (m
 });
 const a4Input = $<HTMLInputElement>('a4');
 const steadiness = $<HTMLInputElement>('steadiness');
+const algorithmInputs = (Object.keys(algorithms) as AlgorithmId[]).map((id) => {
+  const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'algorithm', value: id });
+  input.addEventListener('change', () => {
+    settings.algorithm = id;
+    applySettings();
+  });
+  const label = document.createElement('label');
+  label.append(input, algorithms[id].name);
+  $('algorithm').querySelector('.choices')!.append(label);
+  return input;
+});
 const showStrings = $<HTMLInputElement>('show-strings');
 const pauseInSilence = $<HTMLInputElement>('pause-in-silence');
 
@@ -310,6 +323,8 @@ function applySettings(): void {
   $('graph').ariaLabel = modes[settings.mode].graphLabel;
   a4Input.value = String(settings.a4);
   steadiness.value = String(settings.steadiness);
+  for (const input of algorithmInputs) input.checked = input.value === settings.algorithm;
+  setText('algorithm-hint', algorithms[settings.algorithm].hint);
   showStrings.checked = settings.showStrings;
   pauseInSilence.checked = spectrogramView.pauseInSilence = settings.pauseInSilence;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';

@@ -1,5 +1,6 @@
 export * from './config';
 export * from './engine';
+export * from './fft-tuner';
 export * from './held';
 export * from './needles';
 export * from './needles/gliding';

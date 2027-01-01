@@ -9,7 +9,10 @@ Tune has several *needles*: ways to turn what is heard into what is displayed. T
 | `remembering` | A tiny neural network that remembers the whole note. Trained on made-up strings and the recordings. Good on ordinary pegs, but loses the pitch in fast slides. The owner tried it on a guitar and did not like it, so the app does not use it |
 
 [docs/TODO.md](../docs/TODO.md) has the results.
-`npm run score -- all` plays every recording and made-up instrument through each of them. That is the score that counts. The tools here are quicker, for working on a needle. They need the recordings in `raw-local`.
+
+Two algorithms have no needle, and Settings offers them too: `original`, the first version of Tune, and `fft`, a plain FFT with no smoothing. `npm run score -- gliding original fft` compares them.
+
+`npm run score -- all` plays every recording and made-up instrument through each needle and algorithm. That is the score that counts. The tools here are quicker, for working on a needle. They need the recordings in `raw-local`.
 
 ```sh
 npm run lab -- traces       # once, and after changing how notes are named or measured
