@@ -8,7 +8,7 @@
 - Publishing to https://ubershmekel.github.io/tuner/ on every push to `main`.
 
 - Note details: tapping a yellow line in Follow shows that sound's pitch, spread and overtones, with levels in dBFS and relative to the strongest peak.
-- Spectrum mode: named peaks, marks at exact multiples, freeze, peak hold, tap a peak, and compare with a saved sound. Save in Spectrum takes the last held note, or the picture if it is frozen or holding peaks, and overlays it at once. Note details in Follow can save one too. Saved sounds survive a reload.
+- Spectrum mode: named peaks, marks at exact multiples, freeze, peak hold, tap a peak, and compare with a saved sound. Save in Spectrum takes the last note, however short, or the picture if it is frozen or holding peaks, and overlays it at once. Note details in Follow can save one too. Saved sounds survive a reload.
 - New Tune engine and display. All 53 notes in the three recordings are right, each within 0.22 s. The owner tried it and found it stuck and jumpy, so the part that moves the reading was replaced:
 - **Tune follows the peg at once.** The old needle heard the pitch within about 0.05 s, but held the display still for 0.3 to 0.7 s and then jumped.
 - **Tune no longer skips the middle of a quick turn.** The owner tried both algorithms and found that the neural one "skips the middle, doesn't move smoothly with the peg". The guard against finger noise, which both share, took a quick peg for a glitch: it froze for 0.2 to 0.3 s and jumped 20 to 40 cents. Now a pitch is believed if all its overtones moved together. Going from one note to the next no longer starts afresh either. The choice of algorithm has left Settings. The neural needle stays for comparison.

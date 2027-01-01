@@ -262,8 +262,7 @@ async function spectrum() {
   // Long enough for other notes to be heard, which must not be what Save takes.
   await page.waitForTimeout(3000);
   await page.tap('#save-sound');
-  await page.tap('#save-sound');
-  assert.equal(await text(page, 'open-captures'), 'Saved (2)', 'Saving the same frozen sound twice should keep one');
+  assert.equal(await text(page, 'open-captures'), 'Saved (2)');
   const frozenHz = (await text(page, 'direction')).match(/[\d.]+ Hz/)[0];
   assert.ok((await text(page, 'legend')).includes(`Sound 2, ${frozenHz}`), 'Save should compare with the frozen picture at once');
   await page.waitForTimeout(100);
@@ -290,12 +289,19 @@ async function spectrum() {
   await shot('desktop');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.tap('#freeze');
+  // These horns are short and slide, and there are gaps between them. Every tap should save all the same.
+  for (let saved = 3; saved <= 12; saved++) {
+    assert.ok(await page.locator('#save-sound').isEnabled(), 'Save should stay on once a note has been heard');
+    await page.tap('#save-sound');
+    assert.equal(await text(page, 'open-captures'), `Saved (${saved})`, 'Every tap should save');
+    await page.waitForTimeout(300);
+  }
   await page.tap('#peak-hold');
   await page.waitForTimeout(6000);
   await shot('peak-hold');
   await page.tap('#save-sound');
-  assert.equal(await text(page, 'open-captures'), 'Saved (3)', 'Save should also work without Freeze');
-  console.log('saved while live:', (await text(page, 'legend')).replace(/\n+/g, ' | '));
+  assert.equal(await text(page, 'open-captures'), 'Saved (13)', 'Save should also work with Peak hold');
+  console.log('saved while holding peaks:', (await text(page, 'legend')).replace(/\n+/g, ' | '));
   await pick('tune');
   await pick('spectrum');
   console.log('freeze and hold off after leaving:', await page.locator('#spectrum-controls [aria-pressed=false]').count() === 2);
@@ -347,7 +353,10 @@ async function spectrogram(name, file) {
   assert.equal(await page.locator('.spectrum-only:visible').count(), 0, 'Controls of Spectrum do not belong here');
   const { x, y } = await page.locator('#graph').boundingBox();
   await page.touchscreen.tap(x + at.x, y + at.y);
-  await page.waitForTimeout(100);
+  // With this many browsers open, the next frame may take a while. The assert below says what was there instead.
+  const tappedAt = Date.now();
+  await page.waitForFunction(() => document.querySelector('#peak-detail').textContent.startsWith('About'), null, { timeout: 3000 }).catch(() => {});
+  console.log(`spectrogram ${name}: tapped ${at.x}, ${at.y}, shown after ${Date.now() - tappedAt} ms`);
   console.log(`spectrogram ${name} tapped at its brightest: ${await detail()}`);
   assert.match(await detail(), /^About \d+ Hz, near/);
   await shot('tapped');

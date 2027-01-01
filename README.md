@@ -9,7 +9,7 @@ A guitar tuner that runs in the browser, on a phone or a computer. Play a note a
 - **Four modes.**
   - *Tune* gets you to a note.
   - *Follow* shows your pitch moving across notes, for singing, slides and vibrato. It zooms to fit the recent held notes and sustained pitch trace. Yellow lines show the average pitch of each held note with its name and frequency. Tap one for its duration, pitch variation and overtone levels.
-  - *Spectrum* shows the overtones live, names the strongest, and marks where exact multiples of the pitch would fall. Freeze it, hold the peaks, or tap Save to compare the last note you held with the next. Sounds can also be saved from note details in Follow.
+  - *Spectrum* shows the overtones live, names the strongest, and marks where exact multiples of the pitch would fall. Freeze it, hold the peaks, or tap Save to compare the last note with the next. Sounds can also be saved from note details in Follow.
   - *Spectrogram* shows the overtones over time, for plucks, decays and bends. Brighter is louder. Tap a line for its pitch.
 - **Finds the note by itself.** There is no need to pick a string, and it works for any note on a piano.
 - **Shows pitch over time.** The graph zooms in as you get close. Blue is too low, red is too high, and green is within 2 cents. Once green, it stays green until 3 cents off.

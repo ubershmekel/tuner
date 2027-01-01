@@ -31,6 +31,12 @@ const TAP_REACH = 28;
 /** Multiples closer together than this are not drawn, because they would only be a smear. */
 const MIN_MULTIPLE_GAP = 5;
 
+/** Something that can be saved. */
+export interface Sound {
+  measurement: Measurement;
+  spectrum: Spectrum;
+}
+
 /** Spectrum mode: the live spectrum, its strongest peaks, and where exact multiples of the pitch would fall. */
 export class SpectrumView {
   /** A saved sound drawn over the live one. */
@@ -42,6 +48,8 @@ export class SpectrumView {
   /** Every peak found, lowest first. */
   peaks: Peak[] = [];
   private live: Spectrum | null = null;
+  /** The last spectrum that came while a pitch sounded, with that pitch. */
+  private sounded: { spectrum: Spectrum; hz: number } | null = null;
   private held: Float32Array | null = null;
   private labelled: Peak[] = [];
   private labelledAt = -Infinity;
@@ -73,7 +81,7 @@ export class SpectrumView {
   /** Starts again, live. Keeps the overlay. */
   reset(): void {
     this.isFrozen = this.isHolding = false;
-    this.live = this.held = this.pitch = this.selected = null;
+    this.live = this.held = this.pitch = this.selected = this.sounded = null;
     this.peaks = this.labelled = [];
     this.labelledAt = -Infinity;
   }
@@ -85,6 +93,7 @@ export class SpectrumView {
   addSpectrum(db: Float32Array, binHz: number, time: number): void {
     if (this.isFrozen) return;
     this.live = { db, binHz };
+    if (this.pitch?.live) this.sounded = { spectrum: this.live, hz: this.pitch.hz };
     if (this.isHolding) {
       this.held ??= Float32Array.from(db);
       for (let k = 0; k < db.length; k++) this.held[k] = Math.max(this.held[k]!, db[k]!);
@@ -148,13 +157,17 @@ export class SpectrumView {
   }
 
   /** The brightest curve as a sound to save, while it is frozen or holds peaks. Null without a pitch that belongs to it. */
-  get picture(): { measurement: Measurement; spectrum: Spectrum } | null {
+  get picture(): Sound | null {
     const { shown, pitch } = this;
     if (!shown || !pitch || !(this.isHolding || this.isFrozen)) return null;
     // A spectrum covers a third of a second, so it still shows a note that has just stopped.
     if (!this.isHolding && !pitch.live && !fundamentalPeak(this.peaks, pitch.hz)) return null;
-    const db = Array.from(shown.db).slice(0, Math.ceil(SPECTRUM_HIGH_HZ / shown.binHz) + 1);
-    return { measurement: { hz: pitch.hz, spreadCents: 0, seconds: 0 }, spectrum: { db, binHz: shown.binHz } };
+    return moment(shown, pitch.hz);
+  }
+
+  /** The last moment that had a pitch, however short the sound was. */
+  get heard(): Sound | null {
+    return this.sounded && moment(this.sounded.spectrum, this.sounded.hz);
   }
 
   /** Marks need a pitch that is sounding, or one whose peaks are being held. */
@@ -226,6 +239,11 @@ export class SpectrumView {
     g.textBaseline = 'alphabetic';
   }
 }
+
+const moment = ({ db, binHz }: Spectrum, hz: number): Sound => ({
+  measurement: { hz, spreadCents: 0, seconds: 0 },
+  spectrum: { db: Array.from(db).slice(0, Math.ceil(SPECTRUM_HIGH_HZ / binHz) + 1), binHz },
+});
 
 const labelText = (hz: number, a4: number): string => {
   const { name, octave, cents } = nearestNote(hz, a4);

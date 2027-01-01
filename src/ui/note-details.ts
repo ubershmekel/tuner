@@ -11,7 +11,7 @@ export function noteDetails(measurement: Measurement, spectrum: Spectrum | null,
   const details = element('div', 'note-details');
   details.append(
     element('strong', '', `${note} · ${hz.toFixed(2)} Hz`),
-    element('p', '', `${signed(cents, 1)} cents, ${seconds > 0 ? `varies ±${spreadCents.toFixed(1)} cents over ${seconds.toFixed(1)} s` : 'saved as shown'}`),
+    element('p', '', `${signed(cents, 1)} cents, ${seconds > 0 ? `varies ±${spreadCents.toFixed(1)} cents over ${seconds.toFixed(1)} s` : 'at one moment'}`),
   );
   if (!spectrum) {
     details.append(element('p', 'hint', 'No spectrum is available for this note yet.'));

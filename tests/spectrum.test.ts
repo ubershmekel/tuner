@@ -104,6 +104,20 @@ it('offers the curve on screen for saving only while it stands still and has a p
   expect(v.picture!.spectrum.db[k220]).toBe(other[k220]);
 });
 
+it('remembers the last moment with a pitch, for saving a note too short to be held', () => {
+  const v = new SpectrumView();
+  v.addSpectrum(other, analyser.binHz, 0.5);
+  expect(v.heard).toBeNull();
+  v.addPitch(pitch(220));
+  v.addSpectrum(horn, analyser.binHz, 1);
+  v.addPitch(pitch(220, false));
+  v.addSpectrum(other, analyser.binHz, 2);
+  expect(v.heard!.measurement.hz).toBe(220);
+  expect(v.heard!.spectrum.db).toEqual(Array.from(horn).slice(0, v.heard!.spectrum.db.length));
+  v.reset();
+  expect(v.heard).toBeNull();
+});
+
 it('offers a picture of a note that has just stopped, but not once it has left the curve', () => {
   const v = view();
   v.addPitch(pitch(220, false));

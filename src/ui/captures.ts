@@ -16,14 +16,10 @@ export class Captures {
   /** False once the browser has refused to store them. */
   stored = true;
 
-  /** Adding the same sound again gives the capture that is already there. */
   add(measurement: Measurement, spectrum: Spectrum): Capture {
+    const id = Math.max(0, ...this.list.map((c) => c.id)) + 1;
     // A tenth of a dB is plenty, and keeps each capture to about 20 kB.
     const db = Array.from(spectrum.db, (v) => Math.round(v * 10) / 10);
-    const same = this.list.find((c) =>
-      c.hz === measurement.hz && c.seconds === measurement.seconds && c.spectrum.db.length === db.length && c.spectrum.db.every((v, k) => v === db[k]));
-    if (same) return same;
-    const id = Math.max(0, ...this.list.map((c) => c.id)) + 1;
     const capture = { ...measurement, id, name: `Sound ${id}`, spectrum: { db, binHz: spectrum.binHz } };
     this.list.unshift(capture);
     this.save();

@@ -116,14 +116,12 @@ it('reads back a saved capture and refuses a damaged one', () => {
   }
 });
 
-it('keeps one capture of a sound saved twice', () => {
+it('saves a sound every time it is asked to', () => {
   const captures = new Captures();
-  const held = { hz: 220, spreadCents: 3, seconds: 1 };
-  const first = captures.add(held, { db: [-20, -30.01], binHz: 3 });
-  expect(captures.add({ ...held }, { db: [-20, -30.02], binHz: 3 })).toBe(first);
-  expect(captures.add({ ...held, seconds: 2 }, { db: [-20, -30], binHz: 3 })).not.toBe(first);
-  expect(captures.add(held, { db: [-20, -31], binHz: 3 })).not.toBe(first);
-  expect(captures.list.length).toBe(3);
+  const sound = [{ hz: 220, spreadCents: 3, seconds: 1 }, { db: [-20, -30.01], binHz: 3 }] as const;
+  captures.add(...sound);
+  captures.add(...sound);
+  expect(captures.list.map((c) => c.name)).toEqual(['Sound 2', 'Sound 1']);
 });
 
 it('ticks a string only after it is held in tune', () => {
