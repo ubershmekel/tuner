@@ -20,16 +20,19 @@
 
 ## Next
 1. **Owner to compare the three algorithms on the phone**, and say which feels best, with quick clicks of the peg and wide turns. Then keep one, or soften the rules. Mic check's report names the algorithm and times in use. `nearSeconds` in [config.ts](../src/engine/config.ts) trades steadiness for speed.
-2. **Lower the loss where it is highest.** See "The loss now". In order:
+2. **Make the loss feel what the owner feels.** They want sticking and then jumping, time stuck, and average error to count for more. After they have tried the sliders, so that their choice can check the new loss:
+   - Jumping after standing still is not counted at all, except as cents skipped in quick pegs.
+   - Quick pegs with a hand on the string are one of 14 made-up families, which is 2% of the loss. Halving their loss moves the total by less than 0.1.
+3. **Lower the loss where it is highest.** See "The loss now". In order:
    - A hand resting on the string while the peg turns. The needle stands still for up to half a second, because the overtones no longer agree. The sound is made up, and how rough a real hand is, is a guess: **a recording of it would help most**.
    - Soft plucks in a noisy room, where the reading wobbles.
    - Strings left to fade, which drift by about 3 cents.
    - Follow on a wide vibrato, which reads up to 15 cents off. Probably the reading flattens the swing, but nobody has checked.
-3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
-4. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
-5. **Owner to try Follow's note details and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
-6. **Owner to try Spectrogram.** Are 12 seconds and 60 dB the right amounts?
-7. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
+4. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
+5. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
+6. **Owner to try Follow's note details and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
+7. **Owner to try Spectrogram.** Are 12 seconds and 60 dB the right amounts?
+8. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
 ## The loss now
 From `npm run score -- all`. Lower is better. "Made up" is synthesised, so its true pitch is known.
