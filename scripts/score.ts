@@ -13,14 +13,16 @@ import { key, KEYS, pianoStretch, withoutFundamental } from '../tests/keys';
 import { instruments, tuneStrings } from '../tests/made-up-strings';
 import { play } from '../tests/play';
 import { midiOf, movements, playedNotes, resultsOf } from '../tests/played-notes';
+import { quickResult, type QuickResult, quickStrings, quickTurn, quickTurns, sweep, sweepFrom, sweepSound, sweepSounds } from '../tests/quick-pegs';
 import { resample } from '../tests/resample';
 import { ringResults, sessions, truePitch, type RingResult } from '../tests/tuning-sessions';
 
 /**
  * What each fault costs. A second of the wrong note, or of none, is as bad as 10 cents of movement. `error` keeps the
- * needle honest: a frozen reading never moves, but is wrong as soon as a peg is turned.
+ * needle honest: a frozen reading never moves, but is wrong as soon as a peg is turned. `skipped` is for jumping over the
+ * middle of a turn, which the owner noticed and the other faults did not.
  */
-const COST = { wrongSecond: 10, movedCent: 1, lateSecond: 5, errorCent: 1 };
+const COST = { wrongSecond: 10, movedCent: 1, lateSecond: 5, errorCent: 1, skippedCent: 0.5 };
 
 /** Each group counts for a third, because following a peg matters as much as holding still, however many sounds test it. */
 type Group = 'tuning' | 'holding' | 'made up';
@@ -35,11 +37,13 @@ interface Row {
   /** Seconds until the right note is shown, or while tuning, seconds more than 3 cents behind the peg. */
   late: number;
   error: number;
+  /** Cents jumped over while a peg turned quickly. */
+  skipped?: number;
   rings?: RingResult[];
 }
 
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
-const lossOf = (r: Row) => r.wrong * COST.wrongSecond + r.moved * COST.movedCent + r.late * COST.lateSecond + r.error * COST.errorCent;
+const lossOf = (r: Row) => r.wrong * COST.wrongSecond + r.moved * COST.movedCent + r.late * COST.lateSecond + r.error * COST.errorCent + (r.skipped ?? 0) * COST.skippedCent;
 
 type Player = (samples: Float32Array, rate: number) => EngineReading[];
 
@@ -136,9 +140,28 @@ function turnedPegs(play: Player): Row {
   return { name: 'pegs turned while ringing', group: 'made up', wrong: 0, moved: 0, late: 0, error: mean(errors) };
 }
 
+/** From 400 to 200 Hz, quicker and quicker. */
+const sweeps = (play: Player): Row =>
+  quickRow('sliding from 400 to 200 Hz', [20, 10, 6, 4].flatMap((s) =>
+    Object.values(sweepSounds).map((levels) => quickResult(play(sweepSound(s, levels, 48000), 48000), sweep(s), sweepFrom.midi))));
+
+/** Clicks and wide turns of the peg, which must be shown all the way. */
+function quickPegs(play: Player, name: string, rough: number): Row {
+  const rate = 48000;
+  return quickRow(name, Object.values(quickTurns).flatMap((turn) => quickStrings.map(([, hz, midi]) => quickResult(play(quickTurn(hz, turn, rate, rough), rate), turn, midi))));
+}
+
+function quickRow(name: string, all: QuickResult[]): Row {
+  const of = (value: (r: (typeof all)[number]) => number) => mean(all.map(value));
+  return { name, group: 'made up', wrong: of((r) => r.blank / 60), moved: 0, late: of((r) => r.stuck), error: of((r) => r.error), skipped: of((r) => r.skipped) };
+}
+
 const jobs: Record<string, (play: Player) => Promise<Row | null> | Row> = {
   synthetic: (play) => synthetic(play, 'synthetic piano'),
   pegs: turnedPegs,
+  quick: (play) => quickPegs(play, 'quick pegs', 0),
+  sweeps,
+  rough: (play) => quickPegs(play, 'quick pegs, hand on the string', 3),
   hollow: (play) => synthetic(play, 'synthetic, no fundamental', withoutFundamental),
 };
 for (const name of Object.keys(instruments)) jobs[name] = (play) => madeUp(play, name);
@@ -167,7 +190,7 @@ async function score(chosen: string[], showRings: boolean): Promise<void> {
     const found = rows.get(needle)!.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
     console.log(`\n${needle}${needle === tuneSettings.needle ? ' (the one the app starts with)' : ''}`);
     console.table(Object.fromEntries(found.map((r) => [r.name, {
-      'wrong s': r.wrong.toFixed(3), 'moved cents': r.moved.toFixed(2), 'late s': r.late.toFixed(2), 'error cents': r.error.toFixed(2), loss: lossOf(r).toFixed(2),
+      'wrong s': r.wrong.toFixed(3), 'moved cents': r.moved.toFixed(2), 'late s': r.late.toFixed(2), 'error cents': r.error.toFixed(2), 'skipped cents': r.skipped?.toFixed(1) ?? '', loss: lossOf(r).toFixed(2),
     }])));
     if (showRings) for (const r of found) if (r.rings) {
       console.log(r.name);

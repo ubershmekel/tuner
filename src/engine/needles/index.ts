@@ -5,7 +5,7 @@ import { SteppingNeedle } from './stepping';
 
 export type NeedleName = 'gliding' | 'remembering' | 'stepping';
 
-/** Every version of Tune's needle, to compare with `npm run score`. Settings offers the ones in ui/algorithms.ts. */
+/** Every version of Tune's needle, to compare with `npm run score`. The app uses the one in tuneSettings. */
 export const needles: Record<NeedleName, NeedleMaker> = {
   gliding: () => new GlidingNeedle(),
   remembering: rememberingNeedle,

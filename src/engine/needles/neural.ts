@@ -1,5 +1,6 @@
 import { median } from '../stats';
 import { Doubts } from './doubts';
+import { limit } from './limit';
 import type { Hearing, Needle } from './needle';
 
 /** Weights by [output][input]. */
@@ -36,6 +37,7 @@ export class NeuralNeedle implements Needle {
   value: number | null = null;
   settled = false;
   private recent: Heard[] = [];
+  private lastTime = 0;
   /** Since the note began. */
   private memory: number[];
   private readonly doubts = new Doubts();
@@ -44,13 +46,11 @@ export class NeuralNeedle implements Needle {
     this.memory = this.blank();
   }
 
-  get centre(): number | null {
-    return this.value;
-  }
+  centre: number | null = null;
 
   begin(): void {
     this.interrupt();
-    this.value = null;
+    this.value = this.centre = null;
     this.settled = false;
     this.memory = this.blank();
   }
@@ -59,13 +59,27 @@ export class NeuralNeedle implements Needle {
     return (this.net.gate?.biases ?? []).map(() => 0);
   }
 
+  shift(by: number): void {
+    if (this.value !== null) this.value += by;
+    if (this.centre !== null) this.centre += by;
+    this.recent = this.recent.map((r) => ({ ...r, cents: r.cents + by }));
+    this.doubts.shift(by);
+  }
+
   interrupt(): void {
     this.recent = [];
     this.doubts.reset();
   }
 
-  hear({ time, heard, combine, flatten, level, sinceAttack, soft, slowness }: Hearing): void {
-    const now = combine(heard);
+  hear(hearing: Hearing): void {
+    const now = hearing.combine(hearing.heard);
+    this.move(hearing, now);
+    this.centre = this.doubts.together || this.value === null ? now : this.value;
+  }
+
+  private move({ time, heard, flatten, level, sinceAttack, soft, slowness }: Hearing, now: number): void {
+    const dt = Math.min(0.1, time - this.lastTime);
+    this.lastTime = time;
     const flat = flatten(heard);
     if (this.doubts.judge(time, now, flat.map((o) => o.cents), level) !== 'believe') return;
     const scatter = median(flat.map((o) => Math.abs(o.cents - now)));
@@ -101,7 +115,7 @@ export class NeuralNeedle implements Needle {
     const believed = beliefs.reduce((sum, b, i) => sum + (b / total) * at(i).cents, 0);
     const goal = believed + 4 * Math.tanh(out[1]!);
     const quickness = 1 / (1 + Math.exp(-out[0]!));
-    this.value += (1 - (1 - quickness) ** (1 / slowness)) * (goal - this.value);
+    this.value += limit((1 - (1 - quickness) ** (1 / slowness)) * (goal - this.value), dt);
   }
 
   private run(inputs: number[]): number[] {

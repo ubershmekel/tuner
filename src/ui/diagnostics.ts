@@ -18,11 +18,7 @@ export class Diagnostics {
   private readout: Readout | null = null;
   private lastGood = -Infinity;
 
-  /** `algorithm` names the one that Tune uses, for the report. */
-  constructor(
-    private readonly mic: Mic,
-    private readonly algorithm: () => string,
-  ) {
+  constructor(private readonly mic: Mic) {
     $('copy').addEventListener('click', () => void this.copyReport());
   }
 
@@ -124,7 +120,6 @@ export class Diagnostics {
     const recent = this.levels.map((l) => l.db);
     const rows: Rows = [
       ['Browser', navigator.userAgent],
-      ['Tune algorithm', this.algorithm()],
       ...this.readingRows(),
       ['Level, last 10 s', recent.length ? `${Math.min(...recent).toFixed(0)} to ${Math.max(...recent).toFixed(0)} dB` : 'none'],
       ...this.rateRows(),

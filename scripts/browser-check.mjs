@@ -278,44 +278,6 @@ async function spectrum() {
   await browser.close();
 }
 
-/** Switches Tune's algorithm while it listens, and checks that it carries on and is remembered. */
-async function algorithm() {
-  const { browser, page } = await open('algorithm', [
-    '--use-fake-device-for-media-stream',
-    '--use-fake-ui-for-media-stream',
-    `--use-file-for-fake-audio-capture=${resolve(wav)}`,
-  ]);
-  const chosen = () => page.locator('#algorithm :checked').inputValue();
-  const verdicts = /too low|too high|In tune/;
-  assert.equal(await chosen(), 'gliding');
-  await page.tap('#start');
-  await page.waitForFunction((v) => new RegExp(v).test(document.getElementById('direction').textContent), verdicts.source);
-  for (const [name, label] of [['remembering', 'Neural network'], ['gliding', 'Hand-written'], ['remembering', 'Neural network']]) {
-    await page.tap('#open-settings');
-    await page.locator('#algorithm label', { hasText: label }).tap();
-    assert.equal(await chosen(), name);
-    await page.tap('#close-settings');
-    await page.waitForFunction((v) => new RegExp(v).test(document.getElementById('direction').textContent), verdicts.source);
-    console.log(`algorithm ${name}: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`);
-  }
-  const report = await watchFrames(page);
-  await page.waitForTimeout(15_000);
-  await report();
-  await page.screenshot({ path: `${shots}/neural.png` });
-  await page.reload();
-  assert.equal(await chosen(), 'remembering', 'The algorithm should be remembered');
-  await page.tap('#open-settings');
-  await page.locator('#algorithm').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${shots}/algorithm.png` });
-  await page.evaluate(() => {
-    const saved = JSON.parse(localStorage.getItem('tuner-settings'));
-    localStorage.setItem('tuner-settings', JSON.stringify({ ...saved, mode: 'measure' }));
-  });
-  await page.reload();
-  assert.equal(await text(page, 'open-modes'), 'Tune', 'Someone who last used Measure should land on Tune');
-  await browser.close();
-}
-
 async function denied() {
   const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
   await page.tap('#start');
@@ -350,6 +312,6 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), follow(), noteDetails(), spectrum(), algorithm(), denied(), interrupted()]);
+const results = await Promise.allSettled([listen(), follow(), noteDetails(), spectrum(), denied(), interrupted()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;

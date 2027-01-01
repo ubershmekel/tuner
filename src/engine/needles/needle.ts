@@ -32,6 +32,11 @@ export interface Needle {
   readonly settled: boolean;
   /** The display has just changed to this note. */
   begin(): void;
+  /**
+   * The peg has turned the string into another note, which makes every pitch this many cents more. It goes on from where it is.
+   * A needle without this starts afresh.
+   */
+  shift?(cents: number): void;
   /** A pluck or a touch: what follows is a new sound, though most likely the same tuning. */
   interrupt(): void;
   hear(hearing: Hearing): void;

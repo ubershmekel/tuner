@@ -1,6 +1,7 @@
 import { glide } from '../config';
 import { median } from '../stats';
 import { Doubts } from './doubts';
+import { limit } from './limit';
 import type { Hearing, Needle } from './needle';
 
 /**
@@ -15,16 +16,20 @@ export class GlidingNeedle implements Needle {
   private recent: { time: number; cents: number }[] = [];
   private readonly doubts = new Doubts();
 
-  /** Listens around what is shown, so that one stray reading cannot lead the next ones astray. */
-  get centre(): number | null {
-    return this.value;
-  }
+  centre: number | null = null;
 
   begin(): void {
     this.interrupt();
     // The string may have been retuned since this note was last shown, so start from what is heard.
-    this.value = null;
+    this.value = this.centre = null;
     this.settled = false;
+  }
+
+  shift(by: number): void {
+    if (this.value !== null) this.value += by;
+    if (this.centre !== null) this.centre += by;
+    this.recent = this.recent.map((r) => ({ ...r, cents: r.cents + by }));
+    this.doubts.shift(by);
   }
 
   interrupt(): void {
@@ -32,10 +37,16 @@ export class GlidingNeedle implements Needle {
     this.doubts.reset();
   }
 
-  hear({ time, heard, combine, flatten, level, sinceAttack, slowness }: Hearing): void {
+  hear(hearing: Hearing): void {
+    const now = hearing.combine(hearing.heard);
+    this.move(hearing, now);
+    // Listens around what is shown, so that one stray reading cannot lead the next ones astray, but keeps up with a quick peg.
+    this.centre = this.doubts.together || this.value === null ? now : this.value;
+  }
+
+  private move({ time, heard, flatten, level, sinceAttack, slowness }: Hearing, now: number): void {
     const dt = Math.min(0.1, time - this.lastTime);
     this.lastTime = time;
-    const now = combine(heard);
     const doubt = this.doubts.judge(time, now, flatten(heard).map((o) => o.cents), level);
     if (doubt === 'ignore') return;
     this.recent = this.recent.filter((r) => time - r.time < glide.slopeSeconds);
@@ -43,7 +54,7 @@ export class GlidingNeedle implements Needle {
     if (doubt === 'wait') return;
     const glance = this.recent.filter((r) => time - r.time < glide.glanceSeconds).map((r) => r.cents);
     if (glance.length < glide.readings) return;
-    const { lead, noise } = this.trend();
+    const { lead, noise, slope } = this.trend();
     const cents = median(glance) + lead;
     if (this.value === null) {
       this.value = cents;
@@ -54,28 +65,29 @@ export class GlidingNeedle implements Needle {
     const off = cents - this.value;
     // A pluck bends the string a little sharp for a moment. That is not the peg.
     const bent = sinceAttack < glide.bendSeconds && off > 0 ? glide.bendSlows : 1;
-    const near = glide.nearCents * bent + glide.noiseCounts * noise;
+    const near = glide.nearCents * bent + glide.noiseCounts * noise * (this.doubts.together ? glide.togetherNoise : 1);
     const far = (Math.abs(off) / near) ** glide.sharpness;
     // Nor does a peg make the pitch jump about, as it does when little is left of a sound.
-    const jumpy = 1 + ((Math.max(...glance) - Math.min(...glance)) / glide.jumpyCents) ** 2;
+    const straight = this.recent.slice(-glance.length).map((r) => r.cents - slope * (r.time - time));
+    const jumpy = this.doubts.together ? 1 : 1 + ((Math.max(...straight) - Math.min(...straight)) / glide.jumpyCents) ** 2;
     let seconds = jumpy * glide.farSeconds + ((glide.nearSeconds * bent - glide.farSeconds) * slowness) / (1 + far);
     if (time - this.newAt < glide.newSeconds) seconds = Math.min(seconds, glide.newFollowSeconds);
-    this.value += off * (1 - Math.exp(-dt / seconds));
+    this.value += limit(off * (1 - Math.exp(-dt / seconds)), dt);
   }
 
   /**
    * The line through the latest readings. `lead` is how far the pitch has probably gone since they were taken, if it is
    * clearly on its way somewhere. `noise` is how far readings typically are from the line. Both in cents.
    */
-  private trend(): { lead: number; noise: number } {
+  private trend(): { lead: number; noise: number; slope: number } {
     const n = this.recent.length;
-    if (n < 6) return { lead: 0, noise: 0 };
+    if (n < 6) return { lead: 0, noise: 0, slope: 0 };
     const t = this.recent.reduce((sum, r) => sum + r.time, 0) / n;
     const c = this.recent.reduce((sum, r) => sum + r.cents, 0) / n;
     const spread = this.recent.reduce((sum, r) => sum + (r.time - t) ** 2, 0);
     const slope = this.recent.reduce((sum, r) => sum + (r.time - t) * (r.cents - c), 0) / spread;
     const noise = Math.sqrt(this.recent.reduce((sum, r) => sum + (r.cents - c - slope * (r.time - t)) ** 2, 0) / (n - 2));
     const sure = slope ** 2 / (slope ** 2 + glide.slowestTurn ** 2 + (4 * noise ** 2) / spread);
-    return { lead: Math.max(-glide.mostLeadCents, Math.min(glide.mostLeadCents, slope * sure * glide.leadSeconds)), noise };
+    return { lead: Math.max(-glide.mostLeadCents, Math.min(glide.mostLeadCents, slope * sure * glide.leadSeconds)), noise, slope: slope * sure };
   }
 }

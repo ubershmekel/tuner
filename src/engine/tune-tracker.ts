@@ -67,7 +67,7 @@ export class TuneTracker {
   }
 
   configure(settings: TuneSettings): void {
-    // Another algorithm starts afresh, from the next reading of the same note.
+    // Another needle starts afresh, from the next reading of the same note.
     if (settings.needle !== this.settings.needle) this.needles.clear();
     this.settings = settings;
   }
@@ -107,6 +107,7 @@ export class TuneTracker {
     if (onset) this.attacked = 'reported';
     if (this.note === null) return null;
 
+    this.aim(raw);
     const clear = damped ? -Infinity : this.clearness(time);
     const wasLive = time - this.clearAt <= tune.holdSeconds;
     if (clear >= (wasLive ? tune.keepDb : tune.reviveDb)) this.clearAt = time;
@@ -161,7 +162,8 @@ export class TuneTracker {
     this.tally.clear();
   }
 
-  private vote({ time, level }: StreamReading): void {
+  private vote(raw: StreamReading): void {
+    const { time, level } = raw;
     const { stream, namer } = this.ears;
     const samples = stream.latest(namer.windowSize);
     if (!samples) return;
@@ -191,7 +193,7 @@ export class TuneTracker {
     }
     // Rumble can look like a note, so make sure this one stands out from the room.
     const short = stream.latest(this.ears.partials.shortWindow);
-    const found = short && this.ears.partials.estimate(short, this.hzOf(leader.note, 0));
+    const found = short && this.ears.partials.estimate(short, this.hzOf(leader.note, this.detectedFrom(leader.note, raw) ?? 0));
     if (found && found.snrDb >= tune.startDb) this.begin(leader.note, time);
   }
 
@@ -228,12 +230,30 @@ export class TuneTracker {
 
   private begin(note: number, time: number): void {
     if (this.attacked === 'quiet') this.acceptAttack();
+    if (this.turnedTo(note, time) && this.carry(note)) return;
     this.note = note;
     this.startedAt = time - this.attackAt < tune.attackSeconds ? this.attackAt : time - tune.skipSeconds;
     const needle = this.needleFor(note);
     needle.begin();
     this.centre = needle.centre ?? 0;
     this.clearAt = time;
+  }
+
+  /**
+   * A sound is only heard near where the tuner listens. A new note may be far from in tune, and a quick peg can outrun the
+   * needle, so the plain detector says where to listen.
+   */
+  private aim(raw: StreamReading): void {
+    const heard = this.detectedFrom(this.note!, raw);
+    if (heard === null) return;
+    if (this.needleFor(this.note!).value === null || Math.abs(heard - this.centre) > tune.lostCents) this.centre = heard;
+  }
+
+  /** How many cents from a note the plain detector hears this pitch, or null if it is not sure or hears another. */
+  private detectedFrom(note: number, { frequency, confidence }: StreamReading): number | null {
+    if (frequency === null || confidence < tune.sureConfidence) return null;
+    const cents = (69 + 12 * Math.log2(frequency / this.a4) - note) * 100;
+    return Math.abs(cents) < tune.leaveCents ? cents : null;
   }
 
   /** How far the clearest overtone stands out from the noise. */
@@ -286,15 +306,40 @@ export class TuneTracker {
     if (Math.abs(shown) > tune.leaveCents) {
       // Turned far enough to be the neighbour now.
       const steps = Math.round(shown / 100);
-      this.note = note + steps;
-      this.centre -= 100 * steps;
-      const next = this.needleFor(this.note);
+      if (this.carry(note + steps)) return this.report(time, note, now);
+      const next = this.needleFor(this.note!);
       next.begin();
       const moved = heard.map((o) => ({ ...o, cents: o.cents - 100 * steps }));
       next.hear({ ...hearing, heard: moved, combine: (h) => stretch.combine(note, h), flatten: (h) => stretch.flatten(note, h) });
     }
+    return this.report(time, note, now);
+  }
+
+  /** True if a peg took the string to its neighbour, rather than another string being plucked. */
+  private turnedTo(note: number, time: number): boolean {
+    if (this.note === null || Math.abs(note - this.note) !== 1 || time - this.clearAt > tune.holdSeconds) return false;
+    const { value } = this.needleFor(this.note);
+    const nearly = value !== null && Math.abs(value - 100 * (note - this.note)) < tune.nearlyCents;
+    return nearly || time - this.attackAt > tune.attackSeconds;
+  }
+
+  /** Changes note while a peg turns. True if the needle went along, so the display does not skip or blink. */
+  private carry(to: number): boolean {
+    const from = this.note!;
+    const needle = this.needleFor(from);
+    const by = 100 * (from - to);
+    this.note = to;
+    this.centre += by;
+    if (!needle.shift) return false;
+    needle.shift(by);
+    this.needles.delete(from);
+    this.needles.set(to, needle);
+    return true;
+  }
+
+  private report(time: number, note: number, cents: number): TrackedPitch['heard'] {
     const window = this.hzOf(note, 0) < overtoneConfig.lowHz ? overtoneConfig.lowWindowSeconds : overtoneConfig.windowSeconds;
-    return { time: time - window / 2, pitch: note + now / 100 };
+    return { time: time - window / 2, pitch: note + cents / 100 };
   }
 
   private hzOf(note: number, cents: number): number {

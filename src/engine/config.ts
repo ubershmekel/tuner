@@ -95,9 +95,17 @@ export const glide = {
   bendSlows: 1.4,
   /** Readings whose overtones disagree by this much are ignored, but never for longer than doubtSeconds: some strings are just rough. */
   scatterCents: 1.55,
+  /** Unless that is less than this share of how far they have gone, because a quick peg blurs them a little. */
+  scatterShare: 0.3,
   doubtSeconds: 0.2,
   /** So are all readings for that long after two in a row are this far apart. */
   leapCents: 5.7,
+  /** But not if the overtones agree this well, because then they leapt together. */
+  togetherCents: 2,
+  /** Then the noise counts this much less, because it is mostly the peg. */
+  togetherNoise: 0.3,
+  /** The display never moves faster than this, in cents per second, so that the eye can follow it through a quick turn. */
+  mostSpeed: 360,
   /** So are readings this much quieter than the loudest within slopeSeconds, because a finger is stopping the string. */
   fallDb: 6,
   /**
@@ -156,7 +164,7 @@ export interface TuneSettings {
   kind: 'tune';
   /** From the Steadiness slider. 1 is as designed, and 2 takes twice as long to move. */
   slowness: number;
-  /** Which algorithm moves the display. */
+  /** Which needle moves the display. */
   needle: NeedleName;
 }
 
@@ -187,6 +195,12 @@ export const tune = {
   firstSeconds: 0.12,
   /** Past this far from the note, its neighbour is shown instead. */
   leaveCents: 65,
+  /** With this confidence, the plain detector says where to listen for a new note. */
+  sureConfidence: 0.9,
+  /** And if it hears the pitch this far from where the needle listens, the needle has lost it. */
+  lostCents: 25,
+  /** With the needle this close to the next note, a change to it is a turning peg. */
+  nearlyCents: 80,
 
   /**
    * An attack this much quieter than the last real one is taken for a finger touching a string. So is one softRepluckDb
