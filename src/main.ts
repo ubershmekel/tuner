@@ -317,6 +317,7 @@ const algorithmInputs = (Object.entries(algorithms) as [AlgorithmId, string][]).
   return input;
 });
 const showStrings = $<HTMLInputElement>('show-strings');
+const pauseInSilence = $<HTMLInputElement>('pause-in-silence');
 
 function applySettings(): void {
   picker.show(settings.mode);
@@ -325,6 +326,7 @@ function applySettings(): void {
   steadiness.value = String(settings.steadiness);
   for (const input of algorithmInputs) input.checked = input.value === settings.algorithm;
   showStrings.checked = settings.showStrings;
+  pauseInSilence.checked = spectrogramView.pauseInSilence = settings.pauseInSilence;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
   $('app').dataset['mode'] = settings.mode;
   $('spectrum-controls').hidden = !overtoneView();
@@ -357,6 +359,10 @@ steadiness.addEventListener('input', () => {
 });
 showStrings.addEventListener('change', () => {
   settings.showStrings = showStrings.checked;
+  applySettings();
+});
+pauseInSilence.addEventListener('change', () => {
+  settings.pauseInSilence = pauseInSilence.checked;
   applySettings();
 });
 $('clear-ticks').addEventListener('click', () => strings.ticked.clear());

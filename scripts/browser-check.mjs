@@ -341,9 +341,14 @@ async function spectrogram(name, file) {
   await page.tap('#open-settings');
   await page.waitForTimeout(600);
   console.log(`spectrogram ${name} timing:`, (await text(page, 'performance')).replace(/\n+/g, ' | '));
+  assert.ok(await page.locator('#pause-in-silence').isChecked(), 'It should pause in silence by default');
+  await page.locator('#pause-in-silence').scrollIntoViewIfNeeded();
+  await page.tap('#pause-in-silence');
+  await shot('setting');
   await page.tap('#close-settings');
   await page.reload();
   assert.equal(await text(page, 'open-modes'), 'Spectrogram');
+  assert.ok(!(await page.locator('#pause-in-silence').isChecked()), 'The choice should be remembered');
   await browser.close();
 }
 

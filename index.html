@@ -52,7 +52,7 @@
           </div>
           <div id="spectrogram-footer">
             <p id="loudness"><span>60 dB quieter</span><i></i><span>Loudest shown</span></p>
-            <p class="hint">Dotted lines are where silence was left out.</p>
+            <p class="hint">Dotted lines are where the picture paused.</p>
           </div>
         </div>
       </footer>
@@ -103,6 +103,9 @@
       <label class="switch" for="show-strings">Show guitar strings <input id="show-strings" type="checkbox" role="switch" /></label>
       <p class="hint">Standard tuning. Each string gets a tick once it has been held in tune.</p>
       <button id="clear-ticks" class="secondary" type="button">Clear ticks</button>
+
+      <label class="switch" for="pause-in-silence">Pause in silence <input id="pause-in-silence" type="checkbox" role="switch" /></label>
+      <p class="hint">Spectrogram stops scrolling while nothing is sounding. Turn it off to scroll all the time.</p>
 
       <h2>Performance</h2>
       <dl id="performance"></dl>

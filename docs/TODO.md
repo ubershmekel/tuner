@@ -12,7 +12,7 @@
 - New Tune engine and display. All 53 notes in the three recordings are right, each within 0.22 s. The owner tried it and found it stuck and jumpy, so the part that moves the reading was replaced:
 - **Tune follows the peg at once.** The old needle heard the pitch within about 0.05 s, but held the display still for 0.3 to 0.7 s and then jumped. Three needles were compared. The score is now **1.05**, from 2.44 for the old one (`npm run score -- all`, lower is better). It is on a new scale, because it now includes tuning sessions, so it cannot be compared with older scores in git. See "Needles compared".
 - Settings → Tune algorithm switches between the hand-written and the neural needle, even while a string rings. The report in Mic check says which was used.
-- Spectrogram mode: overtones over time, freeze, and tap a line for its pitch. A column takes about 2 ms on the PC, 30 times a second, and only while this mode is open.
+- Spectrogram mode: overtones over time, freeze, and tap a line for its pitch. Settings chooses whether it pauses in silence. A column takes about 2 ms on the PC, 30 times a second, and only while this mode is open.
 - Measure mode removed. Follow has the same note details, and saves sounds for Spectrum.
 
 ## Next
@@ -28,7 +28,7 @@
 3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
 4. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
 5. **Owner to try Follow's note details and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
-6. **Owner to try Spectrogram.** Is waiting in silence right, or should it always scroll? Are 12 seconds and 60 dB the right amounts?
+6. **Owner to try Spectrogram.** Are 12 seconds and 60 dB the right amounts?
 7. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
 ## Needles compared
