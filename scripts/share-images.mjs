@@ -14,8 +14,9 @@ const card = `<!doctype html><meta charset="utf-8"><style>
   #words { left: 72px; top: 60px; }
   #name { display: flex; align-items: center; gap: 20px; font-size: 40px; font-weight: 600; }
   #name svg { width: 72px; height: 72px; outline: 2px solid #26303a; outline-offset: -1px; border-radius: 16px; }
+  small { color: #93a1ae; font-size: 32px; font-weight: 400; }
   h1 { margin: 30px 0 18px; font-size: 76px; line-height: 1.05; letter-spacing: -0.02em; }
-  p { color: #a9b5c0; font-size: 32px; }
+  p { color: #a9b5c0; font-size: 30px; }
   #note { right: 84px; top: 40px; text-align: center; color: #3fdc8b; font-weight: 700; }
   #letter { font-size: 260px; line-height: 1; }
   #letter span { color: #93a1ae; font-size: 84px; font-weight: 600; }
@@ -33,9 +34,9 @@ const card = `<!doctype html><meta charset="utf-8"><style>
   <circle cx="1030" cy="470" r="21" fill="#3fdc8b" stroke="#edf2f6" stroke-width="6" />
 </svg>
 <div id="words">
-  <div id="name">${icon}Tuner</div>
+  <div id="name">${icon}Tuner <small>open source</small></div>
   <h1>Tune your guitar<br>in the browser</h1>
-  <p>Free. No ads, nothing to install.</p>
+  <p>Also singing, horns and a spectrogram, because why not.</p>
 </div>
 <div id="note"><div id="letter">A<span>2</span></div><div id="verdict">✓ In tune</div></div>`;
 
