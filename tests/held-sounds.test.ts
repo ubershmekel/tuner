@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BENDING_CENTS, centsBetween, findPeaks, fundamentalIn, measureSettings, nearestMultiple, PitchEngine, SoundMeter, SpectrumAnalyser, strongest, strongestOvertones } from '../src/engine';
+import { BENDING_CENTS, centsBetween, findPeaks, followSettings, fundamentalIn, nearestMultiple, PitchEngine, SoundMeter, SpectrumAnalyser, strongest, strongestOvertones } from '../src/engine';
 import { readAudio } from './audio';
 import { folder } from './clip-checks';
 import { tone } from './tone';
@@ -14,10 +14,10 @@ interface Result {
   spectrum: NonNullable<ReturnType<SoundMeter['spectrum']>>;
 }
 
-/** Runs audio through the engine and the meter as the app does. Gives each sound as it stood when the next began. */
+/** Runs audio through the engine and the meter as Follow does. Gives each sound as it stood when the next began. */
 function measure(samples: Float32Array, rate: number): Result[] {
   const analyser = new SpectrumAnalyser(rate);
-  const engine = new PitchEngine(rate, measureSettings, 440, analyser.size);
+  const engine = new PitchEngine(rate, followSettings, 440, analyser.size);
   const meter = new SoundMeter();
   const out: Result[] = [];
   const last = { sound: null as object | null, at: 0 };

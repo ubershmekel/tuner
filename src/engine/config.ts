@@ -3,6 +3,7 @@
  * The Tune values come from the owner's reference script, except where a comment says why not.
  */
 
+import type { NeedleName } from './needles';
 import type { TrackerSettings } from './tracker';
 
 export const READINGS_PER_SECOND = 60;
@@ -155,9 +156,11 @@ export interface TuneSettings {
   kind: 'tune';
   /** From the Steadiness slider. 1 is as designed, and 2 takes twice as long to move. */
   slowness: number;
+  /** Which algorithm moves the display. */
+  needle: NeedleName;
 }
 
-export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1 };
+export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1, needle: 'gliding' };
 
 /** Tune mode as a whole. See tune-tracker.ts. */
 export const tune = {
@@ -246,8 +249,8 @@ export const followSettings: TrackerSettings = {
   fadedDb: 20,
 };
 
-/** Measure and Spectrum. Slides are followed too, because a horn may bend, but with longer windows for low and steady sounds. */
-export const measureSettings: TrackerSettings = {
+/** Spectrum. Slides are followed too, because a horn may bend, but with longer windows for low and steady sounds. */
+export const spectrumSettings: TrackerSettings = {
   ...followSettings,
   windowSeconds: 0.085,
   medianSeconds: 0.1,

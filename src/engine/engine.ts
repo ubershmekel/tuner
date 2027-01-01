@@ -2,7 +2,6 @@ import { followSettings, overtones, room, tracking, tune, tuneSettings, type Tun
 import { NoteNamer } from './note-namer';
 import { centsBetween } from './notes';
 import { OvertoneMeter } from './overtones';
-import { GlidingNeedle } from './needles/gliding';
 import type { NeedleMaker } from './needles/needle';
 import { median } from './stats';
 import { PitchStream, type StreamReading } from './stream';
@@ -10,9 +9,6 @@ import { StretchMemory } from './stretch';
 import { PartialTracker } from './sustain';
 import { isHarmonicJump, PitchTracker, type TrackedPitch, type TrackerSettings } from './tracker';
 import { TuneTracker, type Ears } from './tune-tracker';
-
-/** The name in needles/index.ts of the needle the app uses. */
-export const shippedNeedle = 'gliding';
 
 export type EngineModeSettings = TuneSettings | TrackerSettings;
 
@@ -47,7 +43,8 @@ export class PitchEngine {
   private heard: number[] = [];
   private pulls: { note: number; cents: number[] } = { note: 0, cents: [] };
 
-  constructor(sampleRate: number, settings: EngineModeSettings, a4 = 440, keep = 16384, needle: NeedleMaker = () => new GlidingNeedle()) {
+  /** `needle` replaces the one named in the settings, to try one that the app does not have. */
+  constructor(sampleRate: number, settings: EngineModeSettings, a4 = 440, keep = 16384, needle?: NeedleMaker) {
     const partials = new PartialTracker(sampleRate);
     const meter = new OvertoneMeter(sampleRate);
     this.stream = new PitchStream(sampleRate, Math.max(keep, partials.longWindow, meter.mostSamples), windowOf(settings));
@@ -65,7 +62,7 @@ export class PitchEngine {
       if (settings.kind === 'tune') this.tune.adopt(this.shown);
       else this.adopt(this.shown);
     }
-    if (settings.kind === 'tune') this.tune.settings = settings;
+    if (settings.kind === 'tune') this.tune.configure(settings);
     else this.tracker.settings = settings;
     if (a4 !== this.a4) this.ears.stretch.clear();
     this.a4 = this.tracker.a4 = a4;

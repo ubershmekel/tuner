@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READINGS_PER_SECOND, shippedNeedle } from '../src/engine';
-import { needles } from '../src/engine/needles';
+import { needles, READINGS_PER_SECOND, tuneSettings } from '../src/engine';
 import { play } from './play';
 
 /**
@@ -19,10 +18,10 @@ const normal = (rand: () => number) => Math.sqrt(-2 * Math.log(rand() + 1e-12)) 
 /** The pitch of a string whose peg turns by `cents` over `seconds`, starting at 1.5 s. */
 const turned = (cents: number, seconds: number) => (t: number) => cents * Math.min(1, Math.max(0, (t - 1.5) / seconds));
 
-/** Noisy single readings through the needle the app uses. */
+/** Noisy single readings through the needle the app starts with. */
 function shown(pitch: (t: number) => number, seed: number, until: number): { time: number; cents: number }[] {
   const rand = random(seed);
-  const needle = needles[shippedNeedle]!();
+  const needle = needles[tuneSettings.needle]();
   needle.begin();
   const out = [];
   for (let i = 0; i < until * READINGS_PER_SECOND; i++) {

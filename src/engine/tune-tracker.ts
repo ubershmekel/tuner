@@ -1,4 +1,5 @@
 import { overtones as overtoneConfig, tune, type TuneSettings } from './config';
+import { needles } from './needles';
 import type { Hearing, Needle, NeedleMaker } from './needles/needle';
 import type { NoteNamer } from './note-namer';
 import type { HeardOvertone, OvertoneMeter } from './overtones';
@@ -56,13 +57,19 @@ export class TuneTracker {
 
   constructor(
     private readonly ears: Ears,
-    public settings: TuneSettings,
+    private settings: TuneSettings,
     private a4: number,
-    private readonly makeNeedle: NeedleMaker,
+    private readonly customNeedle?: NeedleMaker,
   ) {}
 
   get lockedNote(): number | null {
     return this.note;
+  }
+
+  configure(settings: TuneSettings): void {
+    // Another algorithm starts afresh, from the next reading of the same note.
+    if (settings.needle !== this.settings.needle) this.needles.clear();
+    this.settings = settings;
   }
 
   setA4(a4: number): void {
@@ -250,7 +257,7 @@ export class TuneTracker {
 
   private needleFor(note: number): Needle {
     let needle = this.needles.get(note);
-    if (!needle) this.needles.set(note, (needle = this.makeNeedle()));
+    if (!needle) this.needles.set(note, (needle = (this.customNeedle ?? needles[this.settings.needle])()));
     return needle;
   }
 

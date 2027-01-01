@@ -83,7 +83,7 @@ export const clips: Clip[] = [
 export const waiting: Record<string, string> = {
   'guitar-tune-up.wav': 'a whole tuning, every string from below, checked against the true pitch in tuning-sessions.test.ts',
   'guitar-tune-down.wav': 'the same from above',
-  'horns-test-video.MOV': 'blown horns, checked in follow.test.ts and measure.test.ts',
+  'horns-test-video.MOV': 'blown horns, checked in follow.test.ts and held-sounds.test.ts',
   'piano-fixture.wav': 'piano from A0 to F6, checked note by note in steady-piano.test.ts',
   'guitar-fixture-hard-plucks.wav': 'strings plucked hard, with finger noise, checked note by note in steady-guitar.test.ts',
 };

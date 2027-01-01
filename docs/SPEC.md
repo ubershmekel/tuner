@@ -30,7 +30,7 @@ It replaces an app whose readout jumps on every pluck and whose wide green zone 
 
 - **Update:** in Tune, **feedback must be immediate**. Every nudge of a peg shows at once, and keeps moving in the direction the peg is turned until it reaches the note. The owner found the version that held still and then jumped unusable. In order: the right note (A0 to C8), follows the peg, steady when nobody touches it, sounds right to the owner, and honest (no verdict until there is one). Being steady must never mean being stuck. Improvement is measured by `npm run score`, in which following a peg, holding still and made-up sounds each count for a third.
 - **Update:** `guitar-tune-up.wav` and `guitar-tune-down.wav` are what a tuning sounds like: each string is plucked again and again and nudged almost only one way.
-- **Update:** there is room for several algorithms, including small neural networks, so they can be compared on the same sounds. See [lab/README.md](../lab/README.md).
+- **Update:** there is room for several algorithms, including small neural networks, so they can be compared on the same sounds. See [lab/README.md](../lab/README.md). Settings lets the user choose the hand-written one or the neural one, to compare them on real instruments.
 - **Update:** notes are named by their overtones, and stretched overtones are corrected, in every mode. Only Tune smooths its reading this much. Piano bass about 8 cents flat and treble slightly sharp are normal, and are not corrected.
 - **Update:** a finger touching a string is not a pluck, and a stopped string keeps its last reading, dimmed.
 
@@ -41,10 +41,11 @@ Named after the goal, not the instrument. Show the caption in the mode picker.
 |---|---|---|
 | Tune | Get to a note | Follows the peg at once, ignores plucks and noise. Locks to the nearest note |
 | Follow | Watch the pitch move | Light smoothing so vibrato and slides survive. Scrolls across notes. Shows the average of each held note |
-| Measure | Find out what this is | Averages a held sound and shows its pitch spread. Tap its yellow line for the fundamental and overtone levels |
 | Spectrum | See the overtones | Live spectrum, described below |
 
-Tune, Follow and Measure share one graph and differ in how it reacts.
+Tune and Follow share one graph and differ in how it reacts.
+
+- **Update:** there was a fourth mode, Measure. The owner had it removed, because it did not make sense beside Follow, which gives the same note details.
 
 - **Update:** the row of guitar strings, each ticked once held within ±3 cents, is a setting. Off by default, and remembered.
 - **Update:** the main page must be clean and simple. Diagnostics and performance metrics belong in Settings.
@@ -54,11 +55,11 @@ Tune, Follow and Measure share one graph and differ in how it reacts.
 - In Tune, the target is a bold centre line. Fill the gap between it and the pitch line: blue when low, red when high.
 - Keep the colour strong until within ±2 cents, then turn green. Never rely on colour alone; position must tell the same story.
 - Zoom in smoothly as the pitch nears the target, so the last 5 cents fill much of the screen. Add hysteresis so the zoom doesn't flicker, and show the scale.
-- The note name is readable from arm's length. Whole cents in Tune; Hz and decimals in Measure.
+- The note name is readable from arm's length. Whole cents in Tune; Hz and decimals in note details.
 - **Update:** Tune shows Hz too.
 - **Update:** the letter, verdict, Hz and graph all show the same value in the same frame, with no crossfade. They are neutral while a note settles. Green starts within ±2 cents and ends past ±3.
 - **Update:** the graph scrolls slowly, and pauses while no note is sounding.
-- **Update:** in Follow and Measure, each labeled yellow line shows the note name and Hz. Tap the line to inspect that sound's mean pitch, duration, spread, fundamental and overtones. The view fits held notes and sustained traces across the visible time window, even across a wide pitch jump.
+- **Update:** in Follow, each labeled yellow line shows the note name and Hz. Tap the line to inspect that sound's mean pitch, duration, spread, fundamental and overtones. The view fits held notes and sustained traces across the visible time window, even across a wide pitch jump.
 - **Update:** note details give both recorded levels in dBFS and relative levels. The strongest detected peak is 0 dB relative to itself. Note details can also save a sound for comparison in Spectrum.
 
 ## Spectrum mode
@@ -87,4 +88,4 @@ If a target proves unrealistic, show the numbers. Don't loosen the test quietly.
 Reference tone playback, chord detection, accounts, app store builds.
 
 ## Order of work
-Mic test page, engine and tests, Tune, Follow, Measure, Spectrum. Check each in a real browser at phone size.
+Mic test page, engine and tests, Tune, Follow, Spectrum. Check each in a real browser at phone size.

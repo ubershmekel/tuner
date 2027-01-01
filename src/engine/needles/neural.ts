@@ -37,10 +37,12 @@ export class NeuralNeedle implements Needle {
   settled = false;
   private recent: Heard[] = [];
   /** Since the note began. */
-  private memory: number[] = [];
+  private memory: number[];
   private readonly doubts = new Doubts();
 
-  constructor(private readonly net: NeuralWeights) {}
+  constructor(private readonly net: NeuralWeights) {
+    this.memory = this.blank();
+  }
 
   get centre(): number | null {
     return this.value;
@@ -50,7 +52,11 @@ export class NeuralNeedle implements Needle {
     this.interrupt();
     this.value = null;
     this.settled = false;
-    this.memory = (this.net.gate?.biases ?? []).map(() => 0);
+    this.memory = this.blank();
+  }
+
+  private blank(): number[] {
+    return (this.net.gate?.biases ?? []).map(() => 0);
   }
 
   interrupt(): void {

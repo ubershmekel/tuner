@@ -53,7 +53,7 @@ interface NoteBar {
 
 /**
  * Pitch over time, newest at the right. Tune draws it around a fixed centre line, so above centre is
- * too high. Follow and Measure draw it across a scale of notes. All share the same history.
+ * too high. Follow draws it across a scale of notes. All share the same history.
  * Graph time only passes while a note sounds, so silence does not scroll the trace away.
  */
 export class PitchGraph {
@@ -164,7 +164,7 @@ export class PitchGraph {
     return labelled?.held ?? closest?.held ?? null;
   }
 
-  /** Follow and Measure: the pitch across notes, with a bar at the average of each held note. */
+  /** Follow: the pitch across notes, with a bar at the average of each held note. */
   drawNotes(canvas: HTMLCanvasElement, now: number, view: NoteView): void {
     const { g, w, h } = prepare(canvas);
     const right = w - GUTTER;

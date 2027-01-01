@@ -146,11 +146,19 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 dialog header { display: flex; justify-content: space-between; align-items: center; }
 h1 { font-size: 1.35rem; margin: 0; }
 h2 { font-size: 1rem; margin: 1.75rem 0 0.4rem; }
-label { display: block; font-weight: 600; margin: 1.75rem 0 0.5rem; }
+label, legend { display: block; font-weight: 600; margin: 1.75rem 0 0.5rem; padding: 0; }
+legend { margin-top: 0; }
+fieldset { min-width: 0; margin: 1.75rem 0 0; padding: 0; border: 0; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 1.25rem; }
 .stepper input { width: 6rem; min-height: 3rem; text-align: right; background: none; border: 0; border-bottom: 1px solid #54616d; font-variant-numeric: tabular-nums; appearance: textfield; }
 .stepper input::-webkit-inner-spin-button { display: none; }
 input[type='range'] { width: 100%; height: 2.5rem; margin: 0; accent-color: var(--text); }
+.choices { display: flex; border: 1px solid #54616d; border-radius: 0.6rem; overflow: clip; }
+.choices label { position: relative; flex: 1; display: grid; place-items: center; min-height: 3rem; margin: 0; padding: 0 0.5rem; text-align: center; touch-action: manipulation; }
+.choices label + label { border-left: 1px solid #54616d; }
+.choices label:has(:checked) { background: var(--accent); color: #0d1217; }
+.choices label:has(:focus-visible) { outline: 3px solid var(--low); outline-offset: -3px; }
+.choices input { position: absolute; opacity: 0; }
 .ends { display: flex; justify-content: space-between; color: var(--dim); font-size: 0.875rem; }
 .switch { display: flex; justify-content: space-between; align-items: center; min-height: 3rem; margin-bottom: 0; }
 .switch input { width: 1.6rem; height: 1.6rem; accent-color: var(--good); }

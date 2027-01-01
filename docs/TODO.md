@@ -4,33 +4,35 @@
 - Mic test page. The owner compared its pitch with another tuner app and they agreed. It now lives in Settings → Mic check.
 - Pitch engine and its tests.
 - Tune mode, with Hz and an optional string row.
-- Follow mode and the mode picker with captions. Follow and Measure label held notes with name and Hz, and keep visible held notes in frame across wide pitch jumps.
+- Follow mode and the mode picker with captions. Follow labels held notes with name and Hz, and keeps visible held notes in frame across wide pitch jumps.
 - Publishing to https://ubershmekel.github.io/tuner/ on every push to `main`.
 
-- Measure mode: averages a held sound. Tapping a yellow line in Follow or Measure shows that sound's pitch, spread and overtones, with levels in dBFS and relative to the strongest peak.
+- Note details: tapping a yellow line in Follow shows that sound's pitch, spread and overtones, with levels in dBFS and relative to the strongest peak.
 - Spectrum mode: named peaks, marks at exact multiples, freeze, peak hold, tap a peak, and compare with a sound saved from note details. Saved sounds survive a reload.
 - New Tune engine and display. All 53 notes in the three recordings are right, each within 0.22 s. The owner tried it and found it stuck and jumpy, so the part that moves the reading was replaced:
 - **Tune follows the peg at once.** The old needle heard the pitch within about 0.05 s, but held the display still for 0.3 to 0.7 s and then jumped. Three needles were compared. The score is now **1.05**, from 2.44 for the old one (`npm run score -- all`, lower is better). It is on a new scale, because it now includes tuning sessions, so it cannot be compared with older scores in git. See "Needles compared".
+- Settings → Tune algorithm switches between the hand-written and the neural needle, even while a string rings. The report in Mic check says which was used.
+- Measure mode removed. Follow has the same note details, and saves sounds for Spectrum.
 
 ## Next
-1. **Owner to confirm Tune on the phone**, on guitar first, then piano: does it follow each nudge at once, and is it still steady enough? `nearSeconds` in [config.ts](../src/engine/config.ts) is the setting between the two. At 0.65 it was calmer, but fell behind the peg.
+1. **Owner to try both Tune algorithms on the phone**, on guitar first, then piano. Which is better? If one clearly is, make it the default and consider removing the other. For each: does it follow each nudge at once, and is it still steady enough? `nearSeconds` in [config.ts](../src/engine/config.ts) is the setting between the two. At 0.65 it was calmer, but fell behind the peg.
 2. **Replace the pass/fail pitch tests with a loss over a large corpus.** The owner has decided that yes/no tests for pitch are wrong, and that no single check should be relied on. A first version is on the local branch `corpus-score` (not pushed, not merged): 601 sounds, made of 432 seeded random ones with known pitch, half of them held out, and the real recordings played plain, at 48 kHz, with hiss, and shifted by known cents. First run: loss 3.08, held-out 3.12, in 99 s. Left to do:
    - It deletes `scripts/score.ts`, which has since been rewritten, so merging will conflict. Move the tuning sessions, the made-up strings and the choice of needle into it.
    - Fix the type error in `score/case.ts` (`findLastIndex` needs a newer `lib`), and get the run under a minute.
    - Check the scorer itself before trusting it. `Follow: singing` averages 22 cents of error, probably because it compares each reading with the pitch at the end of its window instead of the middle. Look into `left to fade 4` (60.96) too.
    - Save a baseline (`npm run score -- --save`), then score the old engine (`bf5cf1b`) on the same corpus.
-   - Remove the pitch tests it replaces: `clip-checks`, `clips`, `cuts`, `steady-*`, `keys-*`, `peg-turns`, `plucks`, `synthetic-*`, including those marked `it.fails`. `follow` and `measure` import `folder` from `clip-checks`. Keep yes/no tests for things that are yes or no, such as the display and saved captures. Decide which pitch checks in `follow`, `measure` and `sustain` go too.
+   - Remove the pitch tests it replaces: `clip-checks`, `clips`, `cuts`, `steady-*`, `keys-*`, `peg-turns`, `plucks`, `synthetic-*`, including those marked `it.fails`. `follow` and `held-sounds` import `folder` from `clip-checks`. Keep yes/no tests for things that are yes or no, such as the display and saved captures. Decide which pitch checks in `follow`, `held-sounds` and `sustain` go too.
    - GitHub only runs `npm test`, so give it one check that the loss over the made-up sounds has not got clearly worse than the baseline.
    - Update the test targets in SPEC.md and the "never loosen a test" rule in AGENTS.md to match.
 3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
 4. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
-5. **Owner to try Measure and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
+5. **Owner to try Follow's note details and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
 6. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
 ## Needles compared
 Loss by sound, from `npm run score -- all`. Lower is better. "Made up" means synthesised, because there is no recording.
 
-| | `stepping`, the old one | `gliding`, in the app | `remembering`, neural |
+| | `stepping`, the old one | `gliding`, the default | `remembering`, neural |
 |---|---|---|---|
 | Guitar tuned up and down | 3.61 | 1.08 | **0.89** |
 | Guitar and piano held | **0.90** | 1.42 | 1.06 |
@@ -46,7 +48,7 @@ The neural one has heard these recordings in training, so that is not a fair win
 | `guitar-fixture-hard-plucks` | **1.44** | 2.36 |
 | `piano-fixture` | 1.29 | 1.28 |
 
-So it is no better yet at following, and wobbles more on hard plucks it does not know. `gliding` is in the app until more recordings change that. Its few constants were also fitted to these recordings, so it has a small advantage too.
+So it is no better yet at following, and wobbles more on hard plucks it does not know. `gliding` is the default until real use or more recordings change that. Its few constants were also fitted to these recordings, so it has a small advantage too.
 
 ## Open questions for the owner
 - **Are the old stillness limits still wanted?** They were set before the owner asked for immediate feedback, and a needle that follows at once misses some of them. They are kept as they were and marked `it.fails`, each with a ceiling so that it cannot get worse. Most of the movement is the string settling after a pluck.
@@ -63,8 +65,8 @@ So it is no better yet at following, and wobbles more on hard plucks it does not
 - A capture is laid over the live spectrum at the level it was recorded, so a horn blown louder sits higher. Line up their strongest peaks instead?
 
 ## Not tested on a real phone
-- Follow, Measure, Spectrum and the mode picker.
-- Tune's new needle.
+- Follow, Spectrum and the mode picker.
+- Tune's new needles, and choosing between them.
 - Detection time. It was 0.43 ms on the owner's iPhone in the first version. On the PC, Tune now takes about 2.3 ms, up from 0.7–1.1. The target is under 8 ms on the phone: see Settings → Mic check.
 - Calls, app switching, locking the phone, and whether the screen stays awake.
 - Android, and Safari itself. The owner's iPhone report came from Chrome on iOS 27.

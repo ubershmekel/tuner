@@ -1,6 +1,7 @@
 import { Mic } from './audio/mic';
 import type { EngineSettings } from './audio/messages';
 import { measureHeldNote, noteName, SoundMeter, withSteadiness, type HeldNote, type TrackedPitch } from './engine';
+import { algorithms, type AlgorithmId } from './ui/algorithms';
 import { CaptureList, Captures, type Capture } from './ui/captures';
 import { Diagnostics } from './ui/diagnostics';
 import { modes, ModePicker, type ModeId } from './ui/modes';
@@ -19,12 +20,10 @@ const SILENCE_MS = 3000;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = loadSettings();
 const mic = new Mic(engineSettings());
-const diagnostics = new Diagnostics(mic);
+const diagnostics = new Diagnostics(mic, () => algorithms[settings.algorithm]);
 const graph = new PitchGraph();
 const zoom = new Zoom();
 const noteView = new NoteView();
-/** Measure looks closer than Follow, to show how steady a held sound is. */
-const measureView = new NoteView(1, 0.6);
 const meter = new SoundMeter();
 const captures = new Captures();
 const spectrumView = new SpectrumView();
@@ -45,7 +44,9 @@ let arrivedAt = 0;
 let edge = 0;
 
 function engineSettings(): EngineSettings {
-  return { tracker: withSteadiness(modes[settings.mode].tracker, settings.steadiness), a4: settings.a4 };
+  const { tracker } = modes[settings.mode];
+  const chosen = tracker.kind === 'tune' ? { ...tracker, needle: settings.algorithm } : tracker;
+  return { tracker: withSteadiness(chosen, settings.steadiness), a4: settings.a4 };
 }
 
 mic.onStatus = (status) => {
@@ -119,11 +120,9 @@ interface ReadoutText {
 }
 
 function readoutNow(): ReadoutText | null {
-  const measured = settings.mode === 'measure' ? measureReadout() : null;
-  if (measured) return measured;
   const shown = settings.mode === 'spectrum' ? spectrumView.pitch : pitch;
   if (!shown) return null;
-  const words = { tune: tuneReadout, follow: followReadout, measure: movingReadout, spectrum: movingReadout }[settings.mode](shown as Shown);
+  const words = { tune: tuneReadout, follow: followReadout, spectrum: spectrumReadout }[settings.mode](shown as Shown);
   return { detail: `${shown.hz.toFixed(1)} Hz`, fresh: listening && shown.live && !spectrumView.frozen, ...words };
 }
 
@@ -146,24 +145,8 @@ function followReadout({ note, cents }: TrackedPitch) {
   return { note: holding.note, text: `Average ${signed((holding.pitch - holding.note) * 100)} cents`, detail: `${hz.toFixed(1)} Hz`, state: 'average' };
 }
 
-/** Spectrum, and Measure while the pitch is still moving. */
-function movingReadout({ note, cents, hz }: TrackedPitch) {
+function spectrumReadout({ note, cents, hz }: TrackedPitch) {
   return { note, text: `${hz.toFixed(1)} Hz`, detail: `${signed(cents)} cents`, state: 'none' };
-}
-
-/** The held sound's average. It stays, undimmed, after the sound ends, because it is the result. */
-function measureReadout(): ReadoutText | null {
-  const held = graph.held.notes.at(-1);
-  if (!held || (listening && pitch?.live && !graph.held.holding)) return null;
-  const { note } = held;
-  const { hz, spreadCents, seconds } = measureHeldNote(held, graph.referenceOf(held));
-  return {
-    note,
-    text: `Average ${hz.toFixed(2)} Hz`,
-    detail: `${signed((held.pitch - note) * 100, 1)} cents, varies ±${spreadCents.toFixed(1)}, ${seconds.toFixed(1)} s`,
-    state: 'average',
-    fresh: true,
-  };
 }
 
 /** Swaps the letter at once. A crossfade would show two notes, one of which does not match the Hz below. */
@@ -192,12 +175,10 @@ function frame(now: number): void {
     const [line1, line2] = $('peak-detail').children;
     if (line1!.textContent !== first) line1!.textContent = first;
     if (line2!.textContent !== second) line2!.textContent = second;
-  } else if (settings.mode !== 'tune') {
-    const measuring = settings.mode === 'measure';
-    const view = measuring ? measureView : noteView;
+  } else if (settings.mode === 'follow') {
     const extent = graph.extent(edge);
-    if (extent) view.update(extent.low, extent.high, dt);
-    graph.drawNotes(canvas, edge, view);
+    if (extent) noteView.update(extent.low, extent.high, dt);
+    graph.drawNotes(canvas, edge, noteView);
   } else {
     zoom.update(pitch?.live && pitch.settled ? pitch.cents : null, dt);
     graph.draw(canvas, edge, zoom.range);
@@ -286,7 +267,7 @@ function inspectNote(held: HeldNote): void {
 
 canvas.addEventListener('click', (e) => {
   if (settings.mode === 'spectrum') spectrumView.tap(e.offsetX);
-  if (settings.mode !== 'follow' && settings.mode !== 'measure') return;
+  if (settings.mode !== 'follow') return;
   const held = graph.noteAt(e.offsetX, e.offsetY);
   if (held) inspectNote(held);
 });
@@ -310,6 +291,17 @@ const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (m
 });
 const a4Input = $<HTMLInputElement>('a4');
 const steadiness = $<HTMLInputElement>('steadiness');
+const algorithmInputs = (Object.entries(algorithms) as [AlgorithmId, string][]).map(([id, name]) => {
+  const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'algorithm', value: id });
+  input.addEventListener('change', () => {
+    settings.algorithm = id;
+    applySettings();
+  });
+  const label = document.createElement('label');
+  label.append(input, name);
+  $('algorithm').querySelector('.choices')!.append(label);
+  return input;
+});
 const showStrings = $<HTMLInputElement>('show-strings');
 
 function applySettings(): void {
@@ -317,11 +309,12 @@ function applySettings(): void {
   $('graph').ariaLabel = modes[settings.mode].graphLabel;
   a4Input.value = String(settings.a4);
   steadiness.value = String(settings.steadiness);
+  for (const input of algorithmInputs) input.checked = input.value === settings.algorithm;
   showStrings.checked = settings.showStrings;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
   $('app').dataset['mode'] = settings.mode;
   $('spectrum-controls').hidden = settings.mode !== 'spectrum';
-  $('held-note-hint').hidden = settings.mode !== 'measure' && settings.mode !== 'follow';
+  $('held-note-hint').hidden = settings.mode !== 'follow';
   $('clear-ticks').hidden = !settings.showStrings;
   mic.configure(engineSettings());
   saveSettings(settings);

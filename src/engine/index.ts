@@ -1,6 +1,7 @@
 export * from './config';
 export * from './engine';
 export * from './held';
+export * from './needles';
 export * from './needles/gliding';
 export * from './needles/needle';
 export * from './needles/stepping';

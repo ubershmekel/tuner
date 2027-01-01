@@ -6,7 +6,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { shippedNeedle, type EngineReading } from '../src/engine';
+import { tuneSettings, type EngineReading, type NeedleName } from '../src/engine';
 import { needles } from '../src/engine/needles';
 import { readAudio } from '../tests/audio';
 import { key, KEYS, pianoStretch, withoutFundamental } from '../tests/keys';
@@ -165,7 +165,7 @@ async function score(chosen: string[], showRings: boolean): Promise<void> {
   const totals: Record<string, Record<string, string>> = {};
   for (const needle of chosen) {
     const found = rows.get(needle)!.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
-    console.log(`\n${needle}${needle === shippedNeedle ? ' (the one the app uses)' : ''}`);
+    console.log(`\n${needle}${needle === tuneSettings.needle ? ' (the one the app starts with)' : ''}`);
     console.table(Object.fromEntries(found.map((r) => [r.name, {
       'wrong s': r.wrong.toFixed(3), 'moved cents': r.moved.toFixed(2), 'late s': r.late.toFixed(2), 'error cents': r.error.toFixed(2), loss: lossOf(r).toFixed(2),
     }])));
@@ -183,11 +183,11 @@ async function score(chosen: string[], showRings: boolean): Promise<void> {
 
 const args = process.argv.slice(2);
 if (args[0] === '--part') {
-  const needle = needles[args[1]!]!;
+  const needle = needles[args[1] as NeedleName];
   process.stdout.write(JSON.stringify(await jobs[args[2]!]!((samples, rate) => play(samples, rate, undefined, needle))));
 } else {
   const names = args.filter((a) => !a.startsWith('--'));
-  const unknown = names.filter((n) => n !== 'all' && !needles[n]);
+  const unknown = names.filter((n) => n !== 'all' && !Object.hasOwn(needles, n));
   if (unknown.length > 0) throw new Error(`No needle called ${unknown.join(', ')}. There are ${Object.keys(needles).join(', ')}.`);
-  await score(names.includes('all') ? Object.keys(needles) : names.length > 0 ? names : [shippedNeedle], args.includes('--rings'));
+  await score(names.includes('all') ? Object.keys(needles) : names.length > 0 ? names : [tuneSettings.needle], args.includes('--rings'));
 }

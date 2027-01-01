@@ -1,6 +1,6 @@
-import { followSettings, measureSettings, tuneSettings, type EngineModeSettings } from '../engine';
+import { followSettings, spectrumSettings, tuneSettings, type EngineModeSettings } from '../engine';
 
-export type ModeId = 'tune' | 'follow' | 'measure' | 'spectrum';
+export type ModeId = 'tune' | 'follow' | 'spectrum';
 
 export interface Mode {
   name: string;
@@ -26,17 +26,10 @@ export const modes: Record<ModeId, Mode> = {
     prompt: 'Sing or play',
     graphLabel: 'Pitch over time. Tap a yellow line for details about that held note.',
   },
-  measure: {
-    name: 'Measure',
-    caption: 'Find out what this is',
-    tracker: measureSettings,
-    prompt: 'Hold a note',
-    graphLabel: 'Pitch over time. Tap a yellow line for details about that held note.',
-  },
   spectrum: {
     name: 'Spectrum',
     caption: 'See the overtones',
-    tracker: measureSettings,
+    tracker: spectrumSettings,
     prompt: 'Play a note',
     graphLabel: 'Live spectrum, 50 Hz to 8 kHz, with the strongest peaks named. Tap a peak for details.',
   },

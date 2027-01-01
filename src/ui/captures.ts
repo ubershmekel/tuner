@@ -74,7 +74,7 @@ export class CaptureList {
   render(a4: number): void {
     const { list, stored } = this.captures;
     const items: HTMLElement[] = list.map((c) => this.item(c, a4));
-    if (list.length === 0) items.push(element('p', 'hint', 'Tap a yellow line in Follow or Measure to save a sound for Spectrum.'));
+    if (list.length === 0) items.push(element('p', 'hint', 'Tap a yellow line in Follow to save a sound for Spectrum.'));
     if (!stored) items.unshift(element('p', 'hint', 'This browser could not save the sounds after the page closes.'));
     this.box.replaceChildren(...items);
   }

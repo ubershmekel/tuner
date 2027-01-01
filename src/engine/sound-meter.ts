@@ -21,8 +21,11 @@ interface Slice extends Spectrum {
   to: number;
 }
 
-/** With more spread than this the overtones are smeared, so their pitches are only rough. */
-export const BENDING_CENTS = 30;
+/**
+ * With more spread than this the overtones are smeared, so their pitches are only rough. In horns-test-video.wav, heard by
+ * Follow, a horn that spreads by 27 still has overtones within 10 cents, and one that spreads by 29 does not.
+ */
+export const BENDING_CENTS = 28;
 
 /** Spectra are kept this long, because a sound only counts as held some time after it began. */
 const KEEP_SECONDS = 1.5;

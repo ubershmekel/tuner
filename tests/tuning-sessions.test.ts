@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { tuneSettings } from '../src/engine';
+import { algorithms, type AlgorithmId } from '../src/ui/algorithms';
 import { readAudio } from './audio';
 import { folder } from './clip-checks';
 import { play } from './play';
@@ -9,18 +11,18 @@ import { ringResults, sessions, truePitch } from './tuning-sessions';
 for (const [file, session] of Object.entries(sessions)) {
   const path = `${folder}/${file}`;
   const audio = existsSync(path) ? await readAudio(path) : null;
-  describe.skipIf(!audio)(`${file}, following the pegs`, () => {
+  const truths = audio ? session.rings.map((ring) => truePitch(audio.samples, audio.sampleRate, ring)) : [];
+  describe.skipIf(!audio).each(Object.keys(algorithms) as AlgorithmId[])(`${file}, following the pegs with %s`, (needle) => {
     if (!audio) {
       it('needs the recording', () => {});
       return;
     }
     const { samples, sampleRate } = audio;
-    const truths = session.rings.map((ring) => truePitch(samples, sampleRate, ring));
-    const rings = ringResults(play(samples, sampleRate), truths, session);
+    const rings = ringResults(play(samples, sampleRate, { ...tuneSettings, needle }), truths, session);
     const worst = (value: (r: (typeof rings)[number]) => number) => Math.max(...rings.map(value));
     const mean = (value: (r: (typeof rings)[number]) => number) => rings.reduce((sum, r) => sum + value(r), 0) / rings.length;
     console.log(
-      `${file}: ${mean((r) => r.error).toFixed(2)} cents off on average, at worst ${worst((r) => r.error).toFixed(2)} in one pluck; ` +
+      `${file}, ${needle}: ${mean((r) => r.error).toFixed(2)} cents off on average, at worst ${worst((r) => r.error).toFixed(2)} in one pluck; ` +
         `behind for at most ${worst((r) => r.behind).toFixed(2)} s of one; back by at most ${worst((r) => r.back).toFixed(2)} cents`,
     );
 

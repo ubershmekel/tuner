@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { followSettings, measureSettings } from '../src/engine';
+import { followSettings, spectrumSettings } from '../src/engine';
 import { readAudio } from './audio';
 import { folder } from './clip-checks';
 import { play } from './play';
@@ -17,7 +17,7 @@ describe.skipIf(!audio)('piano-fixture.wav in the other modes', () => {
   const read = (settings?: typeof followSettings) => (audio ? resultsOf(play(audio.samples, audio.sampleRate, settings), playedNotes['piano-fixture.wav']!) : []);
   const tuned = movements(read());
 
-  it.each([['Follow', read(followSettings)], ['Measure', read(measureSettings)]] as const)('%s names every note, and agrees with Tune within 3 cents', (_, results) => {
+  it.each([['Follow', read(followSettings)], ['Spectrum', read(spectrumSettings)]] as const)('%s names every note, and agrees with Tune within 3 cents', (_, results) => {
     expect(results.filter((r) => r.names.join() !== r.name).map((r) => `${r.name} at ${r.from} s as ${r.names}`)).toEqual([]);
     const off = [...movements(results)].map(([name, { cents }]) => [name, cents - tuned.get(name)!.cents] as const);
     console.log(off.map(([name, cents]) => `${name} ${cents.toFixed(1)}`).join(', '));
