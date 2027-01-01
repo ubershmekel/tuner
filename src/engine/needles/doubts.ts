@@ -32,7 +32,8 @@ export class Doubts {
     // A turning peg moves every overtone together. When they scatter, something is touching the string.
     const scatter = each.length > 1 ? median(each.map((c) => Math.abs(c - cents))) : Infinity;
     const scattered = each.length > 1 && scatter > Math.max(glide.scatterCents, glide.scatterShare * Math.abs(cents - this.trusted));
-    this.together = scatter <= glide.togetherCents;
+    // It takes all of them, and more than two: as a string fades, noise can outvote the last clear overtone.
+    this.together = each.length >= 3 && each.every((c) => Math.abs(c - cents) <= glide.togetherCents);
     if (scattered && time - this.trustedAt < glide.doubtSeconds) return 'ignore';
     if (!scattered) {
       this.trustedAt = time;

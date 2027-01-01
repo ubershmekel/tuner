@@ -100,10 +100,10 @@ export const glide = {
   doubtSeconds: 0.2,
   /** So are all readings for that long after two in a row are this far apart. */
   leapCents: 5.7,
-  /** But not if the overtones agree this well, because then they leapt together. */
-  togetherCents: 2,
+  /** But not if every overtone is within this of the pitch, because then they leapt together. */
+  togetherCents: 6,
   /** Then the noise counts this much less, because it is mostly the peg. */
-  togetherNoise: 0.3,
+  togetherNoise: 0.8,
   /** The display never moves faster than this, in cents per second, so that the eye can follow it through a quick turn. */
   mostSpeed: 360,
   /** So are readings this much quieter than the loudest within slopeSeconds, because a finger is stopping the string. */
