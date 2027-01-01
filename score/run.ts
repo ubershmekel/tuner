@@ -15,6 +15,19 @@ export const contenders: Record<string, EngineModeSettings> = {
   fft: fftSettings,
 };
 
+/** One of them by name, or with its times changed: `gliding:0.05` is the guard, and `original:0.2:0.08` the median and easing. */
+export function contender(name: string): EngineModeSettings | null {
+  const [base, ...times] = name.split(':');
+  if (!Object.hasOwn(contenders, base!)) return null;
+  const settings = contenders[base!]!;
+  const [first, second] = times.map(Number);
+  if (times.length === 0) return settings;
+  if (times.some((t) => !(Number(t) >= 0))) return null;
+  if (settings.kind === 'tune' && times.length === 1) return { ...settings, guardSeconds: first! };
+  if (settings.kind === 'follow' && times.length === 2) return { ...settings, medianSeconds: first!, easeSeconds: second! };
+  return null;
+}
+
 export async function run(c: Case, settings: EngineModeSettings = tuneSettings): Promise<Result> {
   const sound = await c.make();
   return judge(play(sound.samples, sound.rate, c.settings ?? settings), sound);

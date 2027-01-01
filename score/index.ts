@@ -3,19 +3,20 @@
  *   npm run score                       compares it with score/baseline.json
  *   npm run score -- --save             makes this the new baseline
  *   npm run score -- gliding stepping   compares these algorithms for Tune side by side, or `all` of them
+ *   npm run score -- original:0.2:0.08  the same with other times, see contender() in run.ts
  */
 import { fork } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { tuneSettings } from '../src/engine';
 import { FAULTS, mean, type Case, type Group, type Result } from './case';
-import { BASELINE, byFamily, cases, compareShifts, contenders, lossesOf, run, total } from './run';
+import { BASELINE, byFamily, cases, compareShifts, contender, contenders, lossesOf, run, total } from './run';
 
 /** A process that runs the sounds it is sent, one at a time. */
 function work(name: string): void {
   process.on('message', async (id: string) => {
     const c = cases.find((other) => other.id === id)!;
-    process.send!(await run(c, contenders[name]));
+    process.send!(await run(c, contender(name)!));
   });
 }
 
@@ -43,7 +44,7 @@ async function resultsOf(name: string): Promise<Map<string, Result>> {
 }
 
 async function main(names: string[], save: boolean): Promise<void> {
-  const unknown = names.filter((n) => n !== 'all' && !Object.hasOwn(contenders, n));
+  const unknown = names.filter((n) => n !== 'all' && !contender(n));
   if (unknown.length > 0) throw new Error(`Nothing called ${unknown.join(', ')}. There are ${Object.keys(contenders).join(', ')}.`);
   const start = performance.now();
   if (names.length > 0) await compare(names.includes('all') ? Object.keys(contenders) : names);

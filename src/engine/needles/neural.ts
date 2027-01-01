@@ -77,11 +77,11 @@ export class NeuralNeedle implements Needle {
     this.centre = this.doubts.together || this.value === null ? now : this.value;
   }
 
-  private move({ time, heard, flatten, level, sinceAttack, soft, slowness }: Hearing, now: number): void {
+  private move({ time, heard, flatten, level, sinceAttack, soft, slowness, guardSeconds }: Hearing, now: number): void {
     const dt = Math.min(0.1, time - this.lastTime);
     this.lastTime = time;
     const flat = flatten(heard);
-    if (this.doubts.judge(time, now, flat.map((o) => o.cents), level) !== 'believe') return;
+    if (this.doubts.judge(time, now, flat.map((o) => o.cents), level, guardSeconds) !== 'believe') return;
     const scatter = median(flat.map((o) => Math.abs(o.cents - now)));
     this.recent.unshift({ time, cents: now, scatter, level });
     if (this.recent.length > HISTORY) this.recent.pop();

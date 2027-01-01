@@ -1,6 +1,6 @@
 // What a needle hears during each recording, so that needles can be tried in milliseconds instead of seconds.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { GlidingNeedle, quantile, type HeardOvertone, type Hearing, type Needle } from '../src/engine';
+import { glide, GlidingNeedle, quantile, type HeardOvertone, type Hearing, type Needle } from '../src/engine';
 import { readAudio } from '../tests/audio';
 import { play } from '../tests/play';
 import { movements, resultsOf } from '../tests/played-notes';
@@ -82,7 +82,7 @@ export function replay(trace: Trace, make: () => Needle): Displayed[] {
   return trace.steps.map(({ time, note, live, events }) => {
     for (const e of events) {
       const needle = of(e.needle);
-      if (e.kind === 'hear') needle.hear({ ...e, time, heard: e.flat, combine: (h) => median(h.map((o) => o.cents)), flatten: (h) => h, slowness: 1 });
+      if (e.kind === 'hear') needle.hear({ ...e, time, heard: e.flat, combine: (h) => median(h.map((o) => o.cents)), flatten: (h) => h, slowness: 1, guardSeconds: glide.doubtSeconds });
       else if (e.kind === 'shift') needle.shift?.(e.cents);
       else if (e.kind === 'interrupt') needle.interrupt();
       else (current = needle).begin();

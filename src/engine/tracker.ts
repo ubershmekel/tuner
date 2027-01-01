@@ -142,7 +142,8 @@ export class PitchTracker {
     this.goodAt = time;
     this.lastPitch = pitch;
     this.recent.push({ pitch, time });
-    this.recent = this.recent.filter((p) => time - p.time < s.medianSeconds);
+    // However short the median, it includes this reading.
+    this.recent = this.recent.filter((p) => p.time === time || time - p.time < s.medianSeconds);
     const target = median(this.recent.map((p) => p.pitch));
     this.smooth += (target - this.smooth) * ease(dt, s.easeSeconds);
     if (Math.abs(this.smooth - this.note) * 100 > s.leaveCents) this.note = Math.round(this.smooth);
@@ -164,7 +165,7 @@ export class PitchTracker {
     const suspicious = this.note !== null && !plucked && isHarmonicJump(pitch - this.note);
     if (time - this.candidate.since < (suspicious ? s.harmonicPersistSeconds : s.persistSeconds)) return;
 
-    this.recent = this.candidate.readings.filter((p) => time - p.time < s.medianSeconds);
+    this.recent = this.candidate.readings.filter((p) => p.time === time || time - p.time < s.medianSeconds);
     this.smooth = median(this.recent.map((p) => p.pitch));
     this.note = Math.round(this.smooth);
     this.candidate = null;

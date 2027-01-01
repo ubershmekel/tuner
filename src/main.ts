@@ -1,7 +1,7 @@
 import { Mic } from './audio/mic';
 import type { EngineSettings } from './audio/messages';
 import { measureHeldNote, noteName, SoundMeter, withSteadiness, type HeldNote, type TrackedPitch } from './engine';
-import { algorithms, type AlgorithmId } from './ui/algorithms';
+import { algorithmOf, algorithms, describeAlgorithm, knobIds, knobs, standardKnobs, type AlgorithmId } from './ui/algorithms';
 import { CaptureList, Captures, type Capture } from './ui/captures';
 import { Diagnostics } from './ui/diagnostics';
 import { modes, ModePicker, type ModeId } from './ui/modes';
@@ -21,7 +21,7 @@ const SILENCE_MS = 3000;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = loadSettings();
 const mic = new Mic(engineSettings());
-const diagnostics = new Diagnostics(mic, () => algorithms[settings.algorithm].name);
+const diagnostics = new Diagnostics(mic, () => describeAlgorithm(settings.algorithm, settings.knobs));
 const graph = new PitchGraph();
 const zoom = new Zoom();
 const noteView = new NoteView();
@@ -46,8 +46,9 @@ let arrivedAt = 0;
 let edge = 0;
 
 function engineSettings(): EngineSettings {
-  const tracker = settings.mode === 'tune' ? algorithms[settings.algorithm].settings : modes[settings.mode].tracker;
-  return { tracker: withSteadiness(tracker, settings.steadiness), a4: settings.a4, spectrogram: settings.mode === 'spectrogram' };
+  const { mode, steadiness } = settings;
+  const tracker = mode === 'tune' ? algorithmOf(settings.algorithm).settings(settings.knobs, steadiness) : withSteadiness(modes[mode].tracker, steadiness);
+  return { tracker, a4: settings.a4, spectrogram: settings.mode === 'spectrogram' };
 }
 
 /** The view of the modes that show overtones, or null in the others. */
@@ -315,6 +316,25 @@ const algorithmInputs = (Object.keys(algorithms) as AlgorithmId[]).map((id) => {
   $('algorithm').querySelector('.choices')!.append(label);
   return input;
 });
+const knobRows = knobIds.map((id) => {
+  const { name, hint, max, step } = knobs[id];
+  const row = document.createElement('div');
+  const input = Object.assign(document.createElement('input'), { id: `knob-${id}`, type: 'range', min: '0', max: String(max), step: String(step) });
+  const value = document.createElement('output');
+  const label = Object.assign(document.createElement('label'), { htmlFor: input.id });
+  label.append(name, value);
+  row.append(label, input, Object.assign(document.createElement('p'), { className: 'hint', textContent: hint }));
+  input.addEventListener('input', () => {
+    settings.knobs = { ...settings.knobs, [id]: input.valueAsNumber };
+    applySettings();
+  });
+  $('knobs').append(row);
+  return { id, row, input, value };
+});
+$('reset-knobs').addEventListener('click', () => {
+  settings.knobs = standardKnobs;
+  applySettings();
+});
 const showStrings = $<HTMLInputElement>('show-strings');
 const pauseInSilence = $<HTMLInputElement>('pause-in-silence');
 
@@ -325,6 +345,13 @@ function applySettings(): void {
   steadiness.value = String(settings.steadiness);
   for (const input of algorithmInputs) input.checked = input.value === settings.algorithm;
   setText('algorithm-hint', algorithms[settings.algorithm].hint);
+  const used = algorithmOf(settings.algorithm).knobs;
+  for (const { id, row, input, value } of knobRows) {
+    row.hidden = !used.includes(id);
+    input.value = String(settings.knobs[id]);
+    value.textContent = `${settings.knobs[id].toFixed(2)} s`;
+  }
+  $('reset-knobs').hidden = used.every((id) => settings.knobs[id] === knobs[id].standard);
   showStrings.checked = settings.showStrings;
   pauseInSilence.checked = spectrogramView.pauseInSilence = settings.pauseInSilence;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';

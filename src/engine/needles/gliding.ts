@@ -44,10 +44,10 @@ export class GlidingNeedle implements Needle {
     this.centre = this.doubts.together || this.value === null ? now : this.value;
   }
 
-  private move({ time, heard, flatten, level, sinceAttack, slowness }: Hearing, now: number): void {
+  private move({ time, heard, flatten, level, sinceAttack, slowness, guardSeconds }: Hearing, now: number): void {
     const dt = Math.min(0.1, time - this.lastTime);
     this.lastTime = time;
-    const doubt = this.doubts.judge(time, now, flatten(heard).map((o) => o.cents), level);
+    const doubt = this.doubts.judge(time, now, flatten(heard).map((o) => o.cents), level, guardSeconds);
     if (doubt === 'ignore') return;
     this.recent = this.recent.filter((r) => time - r.time < glide.slopeSeconds);
     this.recent.push({ time, cents: now });

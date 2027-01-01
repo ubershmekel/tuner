@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { followSettings, PitchEngine, withSteadiness, type EngineModeSettings, type TrackedPitch } from '../src/engine';
-import { algorithms, type AlgorithmId } from '../src/ui/algorithms';
+import { followSettings, originalSettings, PitchEngine, tuneSettings, type EngineModeSettings, type TrackedPitch } from '../src/engine';
+import { algorithmOf, algorithms, standardKnobs, type AlgorithmId } from '../src/ui/algorithms';
 import { tone } from './tone';
 
 const RATE = 48000;
@@ -19,7 +19,7 @@ function after(start: EngineModeSettings, next: EngineModeSettings, a4 = 440): T
   return out;
 }
 
-const settings: Record<string, EngineModeSettings> = { ...Object.fromEntries(ids.map((id) => [id, algorithms[id].settings])), Follow: followSettings };
+const settings: Record<string, EngineModeSettings> = { ...Object.fromEntries(ids.map((id) => [id, algorithmOf(id).settings(standardKnobs, 50)])), Follow: followSettings };
 const pairs = Object.keys(settings).flatMap((a) => Object.keys(settings).filter((b) => b !== a).map((b) => [a, b] as const));
 
 describe.each(pairs)('changing from %s to %s while a string rings', (from, to) => {
@@ -37,6 +37,15 @@ it.each(ids)('%s goes on with a new A4 reference', (id) => {
   expect(Math.abs(after(settings[id]!, settings[id]!, 441).at(-1)!.cents - off)).toBeLessThan(1);
 });
 
-it.each(ids)('%s is as designed at the middle of the Steadiness slider', (id) => {
-  expect(withSteadiness(settings[id]!, 50)).toEqual(settings[id]);
+it('uses the designed times until they are changed', () => {
+  expect(settings['rules']).toEqual(tuneSettings);
+  expect(settings['original']).toEqual(originalSettings);
+});
+
+it.each(ids)('%s still shows the note with every time at zero or at its longest', (id) => {
+  for (const values of [{ guard: 0, median: 0, ease: 0 }, { guard: 0.4, median: 0.4, ease: 0.4 }]) {
+    const last = after(settings[id]!, algorithmOf(id).settings(values, 50)).at(-1)!;
+    expect(last).toMatchObject({ note: 57, live: true });
+    expect(Math.abs(last.cents)).toBeLessThan(1);
+  }
 });

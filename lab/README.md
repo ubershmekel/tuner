@@ -10,7 +10,7 @@ Tune has several *needles*: ways to turn what is heard into what is displayed. T
 
 [docs/TODO.md](../docs/TODO.md) has the results.
 
-Two algorithms have no needle, and Settings offers them too: `original`, the first version of Tune, and `fft`, a plain FFT with no smoothing. `npm run score -- gliding original fft` compares them.
+Two algorithms have no needle, and Settings offers them too: `original`, the first version of Tune, and `fft`, a plain FFT with no smoothing. `npm run score -- gliding original fft` compares them. Settings has sliders for their times. To score what somebody likes, add the times: `gliding:0.05` is the finger guard, and `original:0.2:0.08` the median and easing.
 
 `npm run score -- all` plays every recording and made-up instrument through each needle and algorithm. That is the score that counts. The tools here are quicker, for working on a needle. They need the recordings in `raw-local`.
 

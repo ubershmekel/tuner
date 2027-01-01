@@ -164,11 +164,13 @@ export interface TuneSettings {
   kind: 'tune';
   /** From the Steadiness slider. 1 is as designed, and 2 takes twice as long to move. */
   slowness: number;
+  /** Replaces glide.doubtSeconds: how long a reading may be doubted. Zero believes everything at once. */
+  guardSeconds: number;
   /** Which needle moves the display. */
   needle: NeedleName;
 }
 
-export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1, needle: 'gliding' };
+export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1, guardSeconds: glide.doubtSeconds, needle: 'gliding' };
 
 /**
  * The first version of Tune, which the owner suspects was better. The pitch comes from the whole wave, by autocorrelation,

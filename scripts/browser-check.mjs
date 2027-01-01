@@ -360,7 +360,7 @@ async function algorithms() {
     `--use-file-for-fake-audio-capture=${resolve(wav)}`,
   ]);
   await page.tap('#start');
-  const choices = page.locator('#algorithm label');
+  const choices = page.locator('#algorithm .choices label');
   console.log('algorithms:', (await choices.allTextContents()).join(', '));
   const count = await choices.count();
   for (let i = 0; i < count; i++) {
@@ -374,7 +374,19 @@ async function algorithms() {
     console.log(`algorithm ${i}: ${(await text(page, 'note')).replace(/\s/g, '')} ${await text(page, 'direction')} ${await text(page, 'hz')}`);
   }
   await page.reload();
-  assert.ok(await page.locator('#algorithm input').nth(count - 1).isChecked(), 'The choice should be remembered');
+  assert.ok(await page.locator('#algorithm .choices input').nth(count - 1).isChecked(), 'The choice should be remembered');
+  await page.tap('#open-settings');
+  assert.equal(await page.locator('#knobs input:visible').count(), 0, 'A raw FFT has nothing to set');
+  await choices.nth(1).tap();
+  assert.ok(await page.locator('#reset-knobs').isHidden(), 'Nothing has been changed yet');
+  await page.fill('#knob-median', '0.2');
+  await page.locator('#reset-knobs').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}/algorithm-knobs.png` });
+  await page.reload();
+  assert.equal(await page.locator('#knob-median').inputValue(), '0.2', 'The time should be remembered');
+  await page.tap('#open-settings');
+  await page.tap('#reset-knobs');
+  assert.equal(await page.locator('#knob-median').inputValue(), '0.1');
   await browser.close();
 }
 

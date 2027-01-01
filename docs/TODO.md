@@ -15,11 +15,11 @@
 - Strings about half a note out of tune now appear. B3 45 cents flat used to show nothing at all.
 - **Pitch is judged by one loss**, `npm run score`, over 374 sounds. It replaces the pass/fail pitch tests. A test on GitHub checks that the loss over a sample of made-up sounds has not got clearly worse than `score/baseline.json`.
 - Spectrogram mode: overtones over time, freeze, and tap a line for its pitch. Settings chooses whether it pauses in silence. A column takes about 2 ms on the PC, 30 times a second, and only while this mode is open.
-- **Settings → Tune algorithm** offers three to compare: the rules (`gliding`), the original first version, and a raw FFT with no smoothing. See "Original and raw FFT".
+- **Settings → Tune algorithm** offers three to compare: the rules (`gliding`), the original first version, and a raw FFT with no smoothing. Sliders change their times. See "Original and raw FFT".
 - Measure mode removed. Follow has the same note details, and saves sounds for Spectrum.
 
 ## Next
-1. **Owner to compare the three algorithms on the phone**, and say which feels best, with quick clicks of the peg and wide turns. Then keep one, or soften the rules. `nearSeconds` in [config.ts](../src/engine/config.ts) trades steadiness for speed.
+1. **Owner to compare the three algorithms on the phone**, and say which feels best, with quick clicks of the peg and wide turns. Then keep one, or soften the rules. Mic check's report names the algorithm and times in use. `nearSeconds` in [config.ts](../src/engine/config.ts) trades steadiness for speed.
 2. **Lower the loss where it is highest.** See "The loss now". In order:
    - A hand resting on the string while the peg turns. The needle stands still for up to half a second, because the overtones no longer agree. The sound is made up, and how rough a real hand is, is a guess: **a recording of it would help most**.
    - Soft plucks in a noisy room, where the reading wobbles.
@@ -59,7 +59,20 @@ The owner suspects the original was better: the reading sometimes sticks at, say
 | **Loss** | **1.88** | 5.08 | 16.17 |
 | Held-out | **1.45** | 4.35 | 4.56 |
 
-- The sticking is real in one case. With a made-up hand on the string and a quick peg, the rules stood still and then jumped 28 times in 12 sounds, and the original 3 times. The likely cause is `doubts.ts`, which ignores scattered overtones for up to 0.2 s, and then the needle catches up at 360 cents a second.
+- The sticking is real in one case. With a made-up hand on the string and a quick peg, the rules stood still and then jumped 28 times in 12 sounds, and the original 3 times. Most of it is the finger guard in `doubts.ts`, which ignores scattered overtones for up to 0.2 s, and then the needle catches up at 360 cents a second.
+- What the sliders do, in the same 12 sounds and in the whole score:
+
+| | Jumps | Average cents off | Loss, all sounds |
+|---|---|---|---|
+| Rules, guard 0.2 s, as designed | 28 | 5.1 | **1.88** |
+| Rules, guard 0.05 s | 28 | 4.6 | not scored |
+| Rules, guard 0 | 8 | 2.9 | 2.45 |
+| Original, median 0.1 s and easing 0.08 s, as designed | 3 | 5.2 | 5.08 |
+| Original, median 0.2 s and easing 0.08 s | 6 | 7.0 | not scored |
+| Original, both 0.04 s | 2 | 2.6 | 4.88 |
+| Original, both 0 | 0 | 1.4 | 6.12 |
+
+- Without the guard, real notes get worse (3.83 against 2.20), mostly as strings fade or are touched. So the guard is worth keeping, but it should let a turning peg through.
 - In the two recorded tunings no algorithm stuck and jumped while a string rang. The rules jumped 7 times just after a new pluck, and the original 2, because it eases to the new pitch.
 - There the original is about as close to the true pitch: 0.65 cents off against 0.79 tuning up, 0.71 against 0.69 tuning down. But that truth comes from the same detector as the original, which favours it.
 - The original loses wide quick turns, and much of the piano. The raw FFT is the best at quick pegs, and never named a wrong note while a string rang in the tunings, but flickers between names as strings are stopped and plucked.
