@@ -42,6 +42,7 @@ Named after the goal, not the instrument. Show the caption in the mode picker.
 | Tune | Get to a note | Follows the peg at once, ignores plucks and noise. Locks to the nearest note |
 | Follow | Watch the pitch move | Light smoothing so vibrato and slides survive. Scrolls across notes. Shows the average of each held note |
 | Spectrum | See the overtones | Live spectrum, described below |
+| Spectrogram | Watch the overtones move | Spectrum over time, described below |
 
 Tune and Follow share one graph and differ in how it reacts.
 
@@ -68,6 +69,13 @@ Tune and Follow share one graph and differ in how it reacts.
 - Mark where exact multiples of the detected fundamental would fall, to show how far real overtones stray. Find peaks independently; don't assume they are harmonic.
 - Freeze, peak hold, tap a peak for details, and overlay a saved sound to compare two horns.
 - Say in the UI that levels are relative, because the mic and browser affect them.
+
+## Spectrogram mode
+**Update:** the owner asked for a spectrogram mode. These details were chosen while building it, and the owner has not confirmed them:
+- Time runs left to right over 12 seconds, newest at the right, like the pitch graph. Frequency is vertical, logarithmic, 50 Hz to 8 kHz. Brighter is louder, in one hue.
+- It waits in silence, like the pitch graph, but any sound clearly louder than the room moves it, not only notes. A dotted line marks where silence was left out.
+- Brightness covers 60 dB, down from the loudest sound on screen.
+- Freeze, and tap a line for its rough pitch. Exact pitches belong in Spectrum and Follow.
 
 ## Layout
 - Phone in portrait first. Landscape and desktop must also work.

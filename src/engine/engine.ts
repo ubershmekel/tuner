@@ -17,6 +17,8 @@ export interface EngineReading {
   raw: StreamReading;
   /** What to display, or null before the first note. */
   pitch: TrackedPitch | null;
+  /** True while there is a note, or anything else clearly louder than the room. */
+  sounding: boolean;
 }
 
 /** Samples in, steady note out. Tune has its own tracker. The other modes follow the pitch as it moves. */
@@ -95,7 +97,7 @@ export class PitchEngine {
       if (quiet) this.ears.partials.learnNoise(quiet, dt);
     }
     this.shown = pitch;
-    return { raw, pitch };
+    return { raw, pitch, sounding: pitch?.live === true || raw.level > this.roomDb + room.soundDb };
   }
 
   private adopt(shown: TrackedPitch): void {

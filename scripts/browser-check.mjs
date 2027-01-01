@@ -1,5 +1,5 @@
 // Drives the page in the installed Chrome at phone size, with a WAV file as the microphone.
-// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav] [wav for Follow and Spectrum]
+// Usage: node scripts/browser-check.mjs <url> <screenshot folder> [wav] [wav for the other modes]
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -194,7 +194,7 @@ async function noteDetails() {
     `--use-file-for-fake-audio-capture=${resolve(followWav)}`,
   ]);
   await page.tap('#open-modes');
-  assert.deepEqual(await page.locator('#modes strong').allInnerTexts(), ['Tune', 'Follow', 'Spectrum']);
+  assert.deepEqual(await page.locator('#modes strong').allInnerTexts(), ['Tune', 'Follow', 'Spectrum', 'Spectrogram']);
   await page.tap('#modes [data-mode=follow]');
   await page.tap('#start');
   await page.waitForFunction(yellowLines, 2, { polling: 250 });
@@ -278,6 +278,75 @@ async function spectrum() {
   await browser.close();
 }
 
+/** Counts bright pixels in the picture, and how many of its columns have any, and finds the brightest in CSS pixels. */
+function brightness() {
+  const canvas = document.querySelector('#graph');
+  const width = canvas.width - Math.round(46 * devicePixelRatio);
+  const { data } = canvas.getContext('2d').getImageData(0, 0, width, canvas.height);
+  const columns = new Set();
+  let bright = 0;
+  let best = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 2] < 200) continue;
+    bright++;
+    if (data[i] + data[i + 1] > data[best] + data[best + 1]) best = i;
+    columns.add((i / 4) % width);
+  }
+  const at = { x: ((best / 4) % width) / devicePixelRatio, y: Math.floor(best / 4 / width) / devicePixelRatio };
+  return { bright, columns: columns.size / width, at };
+}
+
+async function spectrogram(name, file) {
+  const { browser, page } = await open(`spectrogram ${name}`, [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(file)}`,
+  ]);
+  const shot = (what) => page.screenshot({ path: `${shots}/spectrogram-${name}-${what}.png` });
+  const detail = async () => (await text(page, 'peak-detail')).replace(/\n+/g, ' | ');
+  const picture = () => page.evaluate(() => document.querySelector('#graph').toDataURL());
+  await page.tap('#open-modes');
+  await page.tap('#modes [data-mode=spectrogram]');
+  await shot('idle');
+  await page.tap('#start');
+  await page.waitForTimeout(5000);
+  await shot('5s');
+  await page.waitForTimeout(8500);
+  await page.tap('#freeze');
+  await page.waitForTimeout(100);
+  const { bright, columns, at } = await page.evaluate(brightness);
+  console.log(`spectrogram ${name}: ${bright} bright pixels, in ${Math.round(columns * 100)}% of the width`);
+  assert.ok(columns > 0.3, 'The picture should show the recording');
+  const before = await picture();
+  await page.waitForTimeout(1000);
+  assert.equal(await picture(), before, 'A frozen picture should not move');
+  assert.equal(await page.locator('.spectrum-only:visible').count(), 0, 'Controls of Spectrum do not belong here');
+  const { x, y } = await page.locator('#graph').boundingBox();
+  await page.touchscreen.tap(x + at.x, y + at.y);
+  await page.waitForTimeout(100);
+  console.log(`spectrogram ${name} tapped at its brightest: ${await detail()}`);
+  assert.match(await detail(), /^About \d+ Hz, near/);
+  await shot('tapped');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(300);
+  await shot('landscape');
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.waitForTimeout(300);
+  await shot('desktop');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.tap('#freeze');
+  await page.waitForTimeout(8000);
+  await shot('later');
+  await page.tap('#open-settings');
+  await page.waitForTimeout(600);
+  console.log(`spectrogram ${name} timing:`, (await text(page, 'performance')).replace(/\n+/g, ' | '));
+  await page.tap('#close-settings');
+  await page.reload();
+  assert.equal(await text(page, 'open-modes'), 'Spectrogram');
+  await browser.close();
+}
+
 async function denied() {
   const { browser, page } = await open('denied', ['--use-fake-device-for-media-stream', '--deny-permission-prompts']);
   await page.tap('#start');
@@ -312,6 +381,7 @@ async function interrupted() {
   await browser.close();
 }
 
-const results = await Promise.allSettled([listen(), follow(), noteDetails(), spectrum(), denied(), interrupted()]);
+const results = await Promise.allSettled([listen(), follow(), noteDetails(), spectrum(), spectrogram('guitar', wav), spectrogram('horn', followWav), denied(), interrupted()]);
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
-if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;
+// A failed check leaves its browser open, which would keep this running for ever.
+process.exit(results.some((r) => r.status === 'rejected') ? 1 : 0);

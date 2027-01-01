@@ -315,6 +315,8 @@ export const room = {
   startDb: -50,
   minDb: -75,
   riseDbPerSecond: 3,
+  /** This much louder than the room counts as a sound, even without a pitch. */
+  soundDb: 12,
 };
 
 /** Following a known pitch into the noise. See sustain.ts. */

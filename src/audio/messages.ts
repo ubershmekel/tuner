@@ -10,6 +10,8 @@ export interface WorkerInit {
 export interface EngineSettings {
   tracker: EngineModeSettings;
   a4: number;
+  /** Also send the columns of a spectrogram. */
+  spectrogram: boolean;
 }
 
 export type ToWorker = ({ type: 'start' } & WorkerInit & EngineSettings) | ({ type: 'settings' } & EngineSettings);
@@ -33,5 +35,14 @@ export type WorkerMessage =
       /** End of the audio it covers, on the same clock as the readings, and how much it covers. */
       time: number;
       seconds: number;
+      analyseMs: number;
+    }
+  | {
+      type: 'column';
+      /** Levels in dB by pitch. See spectrogram.ts. */
+      levels: Float32Array<ArrayBuffer>;
+      /** End of the audio it covers, on the same clock as the readings. */
+      time: number;
+      sounding: boolean;
       analyseMs: number;
     };

@@ -11,6 +11,7 @@ export * from './overtones';
 export * from './peaks';
 export * from './pitch-detector';
 export * from './sound-meter';
+export * from './spectrogram';
 export * from './spectrum';
 export * from './stats';
 export * from './stream';
