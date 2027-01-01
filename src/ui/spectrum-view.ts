@@ -1,6 +1,6 @@
 import {
-  centsBetween, findPeaks, fundamentalIn, nearestMultiple, nearestNote, SPECTRUM_HIGH_HZ, SPECTRUM_LOW_HZ, strongest,
-  type Peak, type Spectrum, type TrackedPitch,
+  centsBetween, findPeaks, fundamentalIn, fundamentalPeak, nearestMultiple, nearestNote, SPECTRUM_HIGH_HZ, SPECTRUM_LOW_HZ, strongest,
+  type Measurement, type Peak, type Spectrum, type TrackedPitch,
 } from '../engine';
 import { prepare } from './canvas';
 import type { Capture } from './captures';
@@ -145,6 +145,16 @@ export class SpectrumView {
   /** What is drawn brightest, and so what the labels are about. */
   private get shown(): Spectrum | null {
     return this.live && { db: this.held ?? this.live.db, binHz: this.live.binHz };
+  }
+
+  /** The brightest curve as a sound to save, while it is frozen or holds peaks. Null without a pitch that belongs to it. */
+  get picture(): { measurement: Measurement; spectrum: Spectrum } | null {
+    const { shown, pitch } = this;
+    if (!shown || !pitch || !(this.isHolding || this.isFrozen)) return null;
+    // A spectrum covers a third of a second, so it still shows a note that has just stopped.
+    if (!this.isHolding && !pitch.live && !fundamentalPeak(this.peaks, pitch.hz)) return null;
+    const db = Array.from(shown.db).slice(0, Math.ceil(SPECTRUM_HIGH_HZ / shown.binHz) + 1);
+    return { measurement: { hz: pitch.hz, spreadCents: 0, seconds: 0 }, spectrum: { db, binHz: shown.binHz } };
   }
 
   /** Marks need a pitch that is sounding, or one whose peaks are being held. */

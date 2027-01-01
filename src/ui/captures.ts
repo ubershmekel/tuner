@@ -16,10 +16,14 @@ export class Captures {
   /** False once the browser has refused to store them. */
   stored = true;
 
+  /** Adding the same sound again gives the capture that is already there. */
   add(measurement: Measurement, spectrum: Spectrum): Capture {
-    const id = Math.max(0, ...this.list.map((c) => c.id)) + 1;
     // A tenth of a dB is plenty, and keeps each capture to about 20 kB.
     const db = Array.from(spectrum.db, (v) => Math.round(v * 10) / 10);
+    const same = this.list.find((c) =>
+      c.hz === measurement.hz && c.seconds === measurement.seconds && c.spectrum.db.length === db.length && c.spectrum.db.every((v, k) => v === db[k]));
+    if (same) return same;
+    const id = Math.max(0, ...this.list.map((c) => c.id)) + 1;
     const capture = { ...measurement, id, name: `Sound ${id}`, spectrum: { db, binHz: spectrum.binHz } };
     this.list.unshift(capture);
     this.save();
@@ -74,7 +78,7 @@ export class CaptureList {
   render(a4: number): void {
     const { list, stored } = this.captures;
     const items: HTMLElement[] = list.map((c) => this.item(c, a4));
-    if (list.length === 0) items.push(element('p', 'hint', 'Tap a yellow line in Follow to save a sound for Spectrum.'));
+    if (list.length === 0) items.push(element('p', 'hint', 'Play a note in Spectrum and tap Save, or tap a yellow line in Follow.'));
     if (!stored) items.unshift(element('p', 'hint', 'This browser could not save the sounds after the page closes.'));
     this.box.replaceChildren(...items);
   }

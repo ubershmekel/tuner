@@ -87,6 +87,34 @@ it('holds the highest level of each frequency until turned off', () => {
   expect(hzs(v)).toEqual([300, 600]);
 });
 
+it('offers the curve on screen for saving only while it stands still and has a pitch', () => {
+  const v = view();
+  expect(v.picture).toBeNull();
+  v.setFrozen(true);
+  expect(v.picture!.measurement.hz).toBe(220);
+  const frozen = v.picture!.spectrum;
+  const [k220, k300] = [220, 300].map((hz) => Math.round(hz / frozen.binHz)) as [number, number];
+  expect(frozen.db[k220]).toBe(horn[k220]);
+  v.setFrozen(false);
+  v.setHolding(true);
+  v.addSpectrum(other, analyser.binHz, 2);
+  expect([v.picture!.spectrum.db[k220], v.picture!.spectrum.db[k300]]).toEqual([horn[k220], other[k300]]);
+  v.setFrozen(true);
+  v.setHolding(false);
+  expect(v.picture!.spectrum.db[k220]).toBe(other[k220]);
+});
+
+it('offers a picture of a note that has just stopped, but not once it has left the curve', () => {
+  const v = view();
+  v.addPitch(pitch(220, false));
+  v.setFrozen(true);
+  expect(v.picture!.measurement.hz).toBe(220);
+  v.setFrozen(false);
+  v.addSpectrum(spectrumOf(), analyser.binHz, 2);
+  v.setFrozen(true);
+  expect(v.picture).toBeNull();
+});
+
 it('goes on finding peaks after the microphone restarts its clock', () => {
   const v = view();
   v.addSpectrum(other, analyser.binHz, 0.4);

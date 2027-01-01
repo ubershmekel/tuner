@@ -1,6 +1,6 @@
 import { Mic } from './audio/mic';
 import type { EngineSettings } from './audio/messages';
-import { measureHeldNote, noteName, SoundMeter, withSteadiness, type HeldNote, type TrackedPitch } from './engine';
+import { measureHeldNote, noteName, SoundMeter, withSteadiness, type HeldNote, type Measurement, type Spectrum, type TrackedPitch } from './engine';
 import { algorithmOf, algorithms, describeAlgorithm, knobIds, knobs, standardKnobs, type AlgorithmId } from './ui/algorithms';
 import { CaptureList, Captures, type Capture } from './ui/captures';
 import { Diagnostics } from './ui/diagnostics';
@@ -17,6 +17,8 @@ import { Verdict, type Shown } from './ui/verdict';
 import { Zoom } from './ui/zoom';
 
 const SILENCE_MS = 3000;
+/** Spectrum can still save a held note until something else has sounded for this long, which is about when that counts as held. */
+const SINCE_HELD_SECONDS = 0.4;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = loadSettings();
@@ -186,6 +188,7 @@ function frame(now: number): void {
   renderReadout();
   const view = overtoneView();
   if (view) {
+    saveSound.disabled = !(spectrumView.picture ?? (view.frozen ? frozenSound : lastHeld()));
     view.draw(canvas, settings.a4);
     const [first, second] = view.describe(settings.a4) ?? [view === spectrumView ? 'Tap a peak for details' : 'Tap a line for its pitch', ''];
     const [line1, line2] = $('peak-detail').children;
@@ -251,6 +254,8 @@ overlay.addEventListener('change', () => {
 $('freeze').addEventListener('click', () => {
   const view = overtoneView();
   view?.setFrozen(!view.frozen);
+  const held = lastHeld();
+  frozenSound = held && soundOf(held);
   renderSpectrumButtons();
 });
 $('peak-hold').addEventListener('click', () => {
@@ -259,11 +264,41 @@ $('peak-hold').addEventListener('click', () => {
 });
 const noteDialog = $<HTMLDialogElement>('note-details');
 const saveNote = $<HTMLButtonElement>('save-note');
+const saveSound = $<HTMLButtonElement>('save-sound');
 const savedNotes = new WeakMap<HeldNote, Capture>();
 
+interface Sound {
+  measurement: Measurement;
+  spectrum: Spectrum | null;
+}
+/** The last held note when Freeze was tapped, in case that was after it stopped. */
+let frozenSound: Sound | null = null;
+
+function soundOf(held: HeldNote): Sound {
+  return { measurement: measureHeldNote(held, graph.referenceOf(held)), spectrum: meter.spectrum(held) };
+}
+
+/** The last held note, unless something else has sounded since. Graph time stands still in silence. */
+function lastHeld(): HeldNote | null {
+  return meter.sound && graph.end - meter.sound.to < SINCE_HELD_SECONDS ? meter.sound : null;
+}
+
+/** A still picture is saved as it looks. A live one never stands still, so the average of the note is saved instead. */
+function soundToSave(): Sound | null {
+  const held = lastHeld();
+  return spectrumView.picture ?? (spectrumView.frozen ? frozenSound : held && soundOf(held));
+}
+
+/** Saves what is shown, and compares with it at once. */
+saveSound.addEventListener('click', () => {
+  const sound = soundToSave();
+  if (!sound?.spectrum) return;
+  spectrumView.overlay = captures.add(sound.measurement, sound.spectrum);
+  renderCaptures();
+});
+
 function inspectNote(held: HeldNote): void {
-  const measurement = measureHeldNote(held, graph.referenceOf(held));
-  const spectrum = meter.spectrum(held);
+  const { measurement, spectrum } = soundOf(held);
   const { name, octave } = noteName(held.note);
   $('note-detail-body').replaceChildren(noteDetails(measurement, spectrum, `${name}${octave}`, (held.pitch - held.note) * 100));
   const previous = savedNotes.get(held);

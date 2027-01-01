@@ -7,6 +7,7 @@ export interface Measurement {
   hz: number;
   /** Half the range holding the middle 90% of the pitch readings, in cents. */
   spreadCents: number;
+  /** 0 for a picture of one moment. */
   seconds: number;
 }
 
@@ -66,7 +67,7 @@ export class SoundMeter {
   }
 
   /** Differs for each sound, so a caller can tell whether it is a new one. */
-  get sound(): object | null {
+  get sound(): HeldNote | null {
     return this.note;
   }
 

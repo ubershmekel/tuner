@@ -236,6 +236,7 @@ async function spectrum() {
   const detail = async () => (await text(page, 'peak-detail')).replace(/\n+/g, ' | ');
   await pick('spectrum');
   console.log('nothing to compare yet:', await page.locator('#overlay').isDisabled());
+  assert.ok(await page.locator('#save-sound').isDisabled(), 'There is no sound to save yet');
   await pick('follow');
   await page.tap('#start');
   const started = Date.now();
@@ -258,7 +259,27 @@ async function spectrum() {
   const before = await detail();
   await page.waitForTimeout(1500);
   console.log('frozen stays the same:', before === (await detail()));
-  await page.selectOption('#overlay', { index: 1 });
+  // Long enough for other notes to be heard, which must not be what Save takes.
+  await page.waitForTimeout(3000);
+  await page.tap('#save-sound');
+  await page.tap('#save-sound');
+  assert.equal(await text(page, 'open-captures'), 'Saved (2)', 'Saving the same frozen sound twice should keep one');
+  const frozenHz = (await text(page, 'direction')).match(/[\d.]+ Hz/)[0];
+  assert.ok((await text(page, 'legend')).includes(`Sound 2, ${frozenHz}`), 'Save should compare with the frozen picture at once');
+  await page.waitForTimeout(100);
+  await shot('saved');
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.waitForTimeout(200);
+    await shot(`saved-${width}`);
+    const over = await page.evaluate(() => {
+      const row = document.querySelector('#spectrum-controls .controls');
+      return Math.max(row.scrollWidth - row.clientWidth, ...[...row.querySelectorAll('button')].map((b) => b.scrollWidth - b.clientWidth));
+    });
+    assert.equal(over, 0, `The buttons should fit ${width} px`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.selectOption('#overlay', { index: 2 });
   await page.waitForTimeout(100);
   await shot('compare');
   await page.setViewportSize({ width: 844, height: 390 });
@@ -272,6 +293,9 @@ async function spectrum() {
   await page.tap('#peak-hold');
   await page.waitForTimeout(6000);
   await shot('peak-hold');
+  await page.tap('#save-sound');
+  assert.equal(await text(page, 'open-captures'), 'Saved (3)', 'Save should also work without Freeze');
+  console.log('saved while live:', (await text(page, 'legend')).replace(/\n+/g, ' | '));
   await pick('tune');
   await pick('spectrum');
   console.log('freeze and hold off after leaving:', await page.locator('#spectrum-controls [aria-pressed=false]').count() === 2);

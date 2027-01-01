@@ -69,6 +69,7 @@ Tune and Follow share one graph and differ in how it reacts.
 - Label the strongest peaks with Hz, note and cents.
 - Mark where exact multiples of the detected fundamental would fall, to show how far real overtones stray. Find peaks independently; don't assume they are harmonic.
 - Freeze, peak hold, tap a peak for details, and overlay a saved sound to compare two horns.
+- **Update:** Spectrum has its own Save button, so a comparison can start there and not only from Follow. While live it saves the average of the last held note, as Follow does, even just after the note stops. While frozen or holding peaks it saves the curve on screen. The saved sound is overlaid at once.
 - Say in the UI that levels are relative, because the mic and browser affect them.
 
 ## Spectrogram mode

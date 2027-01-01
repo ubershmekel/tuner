@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCapture } from '../src/ui/captures';
+import { Captures, isCapture } from '../src/ui/captures';
 import type { TrackedPitch } from '../src/engine';
 import { PitchGraph } from '../src/ui/pitch-graph';
 import { NoteView } from '../src/ui/note-view';
@@ -114,6 +114,16 @@ it('reads back a saved capture and refuses a damaged one', () => {
   for (const bad of [null, 3, {}, { ...good, hz: null }, { ...good, spectrum: undefined }, { ...good, spectrum: { db: [null], binHz: 1 } }]) {
     expect(isCapture(bad)).toBe(false);
   }
+});
+
+it('keeps one capture of a sound saved twice', () => {
+  const captures = new Captures();
+  const held = { hz: 220, spreadCents: 3, seconds: 1 };
+  const first = captures.add(held, { db: [-20, -30.01], binHz: 3 });
+  expect(captures.add({ ...held }, { db: [-20, -30.02], binHz: 3 })).toBe(first);
+  expect(captures.add({ ...held, seconds: 2 }, { db: [-20, -30], binHz: 3 })).not.toBe(first);
+  expect(captures.add(held, { db: [-20, -31], binHz: 3 })).not.toBe(first);
+  expect(captures.list.length).toBe(3);
 });
 
 it('ticks a string only after it is held in tune', () => {
