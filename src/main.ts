@@ -9,6 +9,7 @@ import { noteDetails } from './ui/note-details';
 import { NoteView } from './ui/note-view';
 import { PitchGraph } from './ui/pitch-graph';
 import { A4_MAX, A4_MIN, loadSettings, saveSettings } from './ui/settings';
+import { SpectrogramView } from './ui/spectrogram-view';
 import { SpectrumView } from './ui/spectrum-view';
 import { StringProgress, StringRow } from './ui/strings';
 import { signed } from './ui/text';
@@ -27,6 +28,7 @@ const noteView = new NoteView();
 const meter = new SoundMeter();
 const captures = new Captures();
 const spectrumView = new SpectrumView();
+const spectrogramView = new SpectrogramView();
 const strings = new StringProgress();
 const stringRow = new StringRow($('strings'));
 const dialog = $<HTMLDialogElement>('settings');
@@ -46,7 +48,12 @@ let edge = 0;
 function engineSettings(): EngineSettings {
   const { tracker } = modes[settings.mode];
   const chosen = tracker.kind === 'tune' ? { ...tracker, needle: settings.algorithm } : tracker;
-  return { tracker: withSteadiness(chosen, settings.steadiness), a4: settings.a4 };
+  return { tracker: withSteadiness(chosen, settings.steadiness), a4: settings.a4, spectrogram: settings.mode === 'spectrogram' };
+}
+
+/** The view of the modes that show overtones, or null in the others. */
+function overtoneView(): SpectrumView | SpectrogramView | null {
+  return settings.mode === 'spectrum' ? spectrumView : settings.mode === 'spectrogram' ? spectrogramView : null;
 }
 
 mic.onStatus = (status) => {
@@ -78,6 +85,10 @@ mic.onMessage = (m) => {
     if (settings.mode === 'spectrum') spectrumView.addSpectrum(m.db, m.binHz, m.time);
     return;
   }
+  if (m.type === 'column') {
+    if (settings.mode === 'spectrogram') spectrogramView.addColumn(m.levels, m.time, m.sounding);
+    return;
+  }
   const now = performance.now();
   if (m.level > -Infinity) lastNonZero = now;
   arrivedAt = now;
@@ -85,7 +96,7 @@ mic.onMessage = (m) => {
   if (!pitch) return;
   graph.add(pitch, settings.a4);
   meter.track(graph.held.holding, graph.audioOffset);
-  if (settings.mode === 'spectrum') spectrumView.addPitch(pitch);
+  overtoneView()?.addPitch(pitch);
   if (settings.mode === 'tune') strings.update(pitch.note, pitch.cents, pitch.live && pitch.settled, pitch.time);
 };
 
@@ -120,10 +131,11 @@ interface ReadoutText {
 }
 
 function readoutNow(): ReadoutText | null {
-  const shown = settings.mode === 'spectrum' ? spectrumView.pitch : pitch;
+  const view = overtoneView();
+  const shown = view ? view.pitch : pitch;
   if (!shown) return null;
-  const words = { tune: tuneReadout, follow: followReadout, spectrum: spectrumReadout }[settings.mode](shown as Shown);
-  return { detail: `${shown.hz.toFixed(1)} Hz`, fresh: listening && shown.live && !spectrumView.frozen, ...words };
+  const words = { tune: tuneReadout, follow: followReadout, spectrum: spectrumReadout, spectrogram: spectrumReadout }[settings.mode](shown as Shown);
+  return { detail: `${shown.hz.toFixed(1)} Hz`, fresh: listening && shown.live && !view?.frozen, ...words };
 }
 
 function setText(id: string, text: string): void {
@@ -169,9 +181,10 @@ function frame(now: number): void {
     edge = Math.max(edge, graph.end + Math.max(0, Math.min(0.1, (now - arrivedAt) / 1000)));
   }
   renderReadout();
-  if (settings.mode === 'spectrum') {
-    spectrumView.draw(canvas, settings.a4);
-    const [first, second] = spectrumView.describe(settings.a4) ?? ['Tap a peak for details', ''];
+  const view = overtoneView();
+  if (view) {
+    view.draw(canvas, settings.a4);
+    const [first, second] = view.describe(settings.a4) ?? [view === spectrumView ? 'Tap a peak for details' : 'Tap a line for its pitch', ''];
     const [line1, line2] = $('peak-detail').children;
     if (line1!.textContent !== first) line1!.textContent = first;
     if (line2!.textContent !== second) line2!.textContent = second;
@@ -206,7 +219,7 @@ function renderCaptures(): void {
   renderOverlay();
 }
 
-// Spectrum
+// Spectrum and Spectrogram
 const overlay = $<HTMLSelectElement>('overlay');
 
 /** Fills the list of captures to compare with. Called whenever they may have changed, including their names. */
@@ -224,7 +237,7 @@ function renderOverlay(): void {
 }
 
 function renderSpectrumButtons(): void {
-  $('freeze').ariaPressed = String(spectrumView.frozen);
+  $('freeze').ariaPressed = String(!!overtoneView()?.frozen);
   $('peak-hold').ariaPressed = String(spectrumView.holding);
 }
 
@@ -233,7 +246,8 @@ overlay.addEventListener('change', () => {
   renderOverlay();
 });
 $('freeze').addEventListener('click', () => {
-  spectrumView.setFrozen(!spectrumView.frozen);
+  const view = overtoneView();
+  view?.setFrozen(!view.frozen);
   renderSpectrumButtons();
 });
 $('peak-hold').addEventListener('click', () => {
@@ -266,7 +280,7 @@ function inspectNote(held: HeldNote): void {
 }
 
 canvas.addEventListener('click', (e) => {
-  if (settings.mode === 'spectrum') spectrumView.tap(e.offsetX);
+  overtoneView()?.tap(e.offsetX, e.offsetY);
   if (settings.mode !== 'follow') return;
   const held = graph.noteAt(e.offsetX, e.offsetY);
   if (held) inspectNote(held);
@@ -283,7 +297,7 @@ renderCaptures();
 // Mode and settings
 const picker = new ModePicker($('open-modes'), $<HTMLDialogElement>('modes'), (mode: ModeId) => {
   if (mode === 'tune' && settings.mode !== 'tune') graph.startTune();
-  if (mode !== settings.mode) spectrumView.reset();
+  if (mode !== settings.mode) for (const view of [spectrumView, spectrogramView]) view.reset();
   settings.mode = mode;
   renderSpectrumButtons();
   renderOverlay();
@@ -313,7 +327,7 @@ function applySettings(): void {
   showStrings.checked = settings.showStrings;
   $('strings').hidden = !settings.showStrings || settings.mode !== 'tune';
   $('app').dataset['mode'] = settings.mode;
-  $('spectrum-controls').hidden = settings.mode !== 'spectrum';
+  $('spectrum-controls').hidden = !overtoneView();
   $('held-note-hint').hidden = settings.mode !== 'follow';
   $('clear-ticks').hidden = !settings.showStrings;
   mic.configure(engineSettings());

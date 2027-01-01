@@ -7,6 +7,7 @@ const KEEP = 600;
 export class PerformanceStats {
   private detect: number[] = [];
   private analyse: number[] = [];
+  private columns: number[] = [];
   private arrivals: number[] = [];
   private first: { samples: number; at: number } | null = null;
   private last = { samples: 0, at: 0 };
@@ -14,6 +15,10 @@ export class PerformanceStats {
   add(m: WorkerMessage): void {
     if (m.type === 'spectrum') {
       push(this.analyse, m.analyseMs);
+      return;
+    }
+    if (m.type === 'column') {
+      push(this.columns, m.analyseMs);
       return;
     }
     push(this.detect, m.detectMs);
@@ -36,6 +41,7 @@ export class PerformanceStats {
     return [
       ['Pitch detection', timing(this.detect)],
       ['Spectrum', timing(this.analyse)],
+      ...(this.columns.length > 0 ? [['Spectrogram', timing(this.columns)] as [string, string]] : []),
       ['Readings per second', span > 0 ? (((a.length - 1) / span) * 1000).toFixed(1) : '…'],
     ];
   }

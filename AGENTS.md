@@ -25,7 +25,7 @@ npx vite --port 5199 --strictPort
 npm run check:browser -- http://localhost:5199/ <screenshot folder>
 ```
 
-It takes about 40 seconds, in real time, so do not run it beside the tests. It uses `raw-local/guitar-fixture.wav` as the microphone. `raw-local` is not in git, so other machines must pass their own WAV file as a third argument. Follow and Spectrum are checked with `raw-local/horns-test-video.wav`, or a fourth argument. Put screenshots outside the repo.
+It takes about 40 seconds, in real time, so do not run it beside the tests. It uses `raw-local/guitar-fixture.wav` as the microphone. `raw-local` is not in git, so other machines must pass their own WAV file as a third argument. Follow and Spectrum are checked with `raw-local/horns-test-video.wav`, or a fourth argument, and Spectrogram with both. Put screenshots outside the repo. If files may change while it runs, point it at a built copy (`vite build`, `vite preview`), because the dev server reloads the page on every edit.
 
 ## Scoring the pitch engine
 

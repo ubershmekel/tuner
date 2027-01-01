@@ -40,6 +40,7 @@ export class Diagnostics {
       this.spectrum = m;
       return;
     }
+    if (m.type === 'column') return;
     const now = performance.now();
     this.levels.push({ db: Math.max(m.level, -200), at: now });
     while (this.levels[0] && now - this.levels[0].at > 10000) this.levels.shift();

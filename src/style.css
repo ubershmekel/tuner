@@ -82,8 +82,8 @@ canvas { display: block; width: 100%; }
   #graph-area { grid-area: 1 / 2 / 3 / 3; }
   #open-settings { right: calc(60% + 0.5rem); }
   #strings { padding: 0 1rem 0.5rem; }
-  [data-mode='spectrum'] #readout { padding-top: 3rem; }
-  [data-mode='spectrum'] #note { font-size: 18dvh; }
+  [data-mode^='spectr'] #readout { padding-top: 3rem; }
+  [data-mode^='spectr'] #note { font-size: 18dvh; }
 }
 
 /* Mode picker */
@@ -115,16 +115,21 @@ button:disabled { opacity: 0.45; }
 .note-details :is(th, td):last-child { padding-right: 0; }
 .note-details small { display: block; color: var(--average); }
 
-/* Spectrum. The graph gets most of the room. */
-[data-mode='spectrum'] #readout { padding: 0.75rem 1rem; }
-[data-mode='spectrum'] #note { font-size: min(18vw, 10dvh); }
-[data-mode='spectrum'] :is(#direction, #hz) { display: inline-block; min-height: 0; margin: 0 0.4rem; font-size: 1.15rem; font-weight: 500; color: var(--dim); }
+/* Spectrum and Spectrogram. The graph gets most of the room. */
+[data-mode^='spectr'] #readout { padding: 0.75rem 1rem; }
+[data-mode^='spectr'] #note { font-size: min(18vw, 10dvh); }
+[data-mode^='spectr'] :is(#direction, #hz) { display: inline-block; min-height: 0; margin: 0 0.4rem; font-size: 1.15rem; font-weight: 500; color: var(--dim); }
 #spectrum-controls { max-width: 40rem; margin: 0 auto; }
 #spectrum-controls .controls { padding: 0.5rem 0.75rem; }
 #spectrum-controls .controls > * { flex: 1 1 0; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
 #spectrum-controls select { flex-grow: 1.25; }
 #spectrum-footer { display: flex; align-items: center; gap: 0.75rem; padding: 0 0.75rem 0.75rem; }
 #spectrum-footer .hint { margin: 0; }
+[data-mode='spectrogram'] .spectrum-only, [data-mode='spectrum'] #spectrogram-footer { display: none !important; }
+#spectrogram-footer { padding: 0 0.75rem 0.75rem; }
+#loudness { display: flex; align-items: center; gap: 0.6rem; margin: 0; color: var(--dim); font-size: 0.875rem; }
+/* Matches RAMP in spectrogram-view.ts. */
+#loudness i { flex: 1; height: 0.6rem; border: 1px solid var(--line); background: linear-gradient(90deg, #0d1217, #10305a, #1f5fae, #4f9bf0, #eaf4ff); }
 #open-captures { flex: none; min-height: 2.5rem; padding: 0 0.65rem; }
 #peak-detail { margin: 0; padding: 0.5rem 1rem 0; min-height: 3.4rem; font-variant-numeric: tabular-nums; }
 #peak-detail span { display: block; }
