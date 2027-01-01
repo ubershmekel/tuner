@@ -29,7 +29,9 @@ It takes about 40 seconds, in real time, so do not run it beside the tests. It u
 
 ## Scoring the pitch engine
 
-`npm run score` prints one loss for Tune, about 15 seconds. After changing the engine or [config.ts](src/engine/config.ts), compare it with the last score in [docs/TODO.md](docs/TODO.md). The owner treats this as a loss to reduce, not a set of tests that must all pass. Do not trade steadiness for a small gain elsewhere without saying so.
+`npm run score` prints one loss for Tune, about 30 seconds, and `npm run score -- all` compares every needle. After changing the engine or [config.ts](src/engine/config.ts), compare it with the last score in [docs/TODO.md](docs/TODO.md). The owner treats this as a loss to reduce, not a set of tests that must all pass.
+
+Never trade following the peg for steadiness. A frozen needle scores well for holding still, and the owner called the version that did that garbage. Before trusting a better score, leave a recording out of the fitting, and plot what is shown against the true pitch. See [lab/README.md](lab/README.md).
 
 ## Recordings
 

@@ -1,9 +1,64 @@
-import { hold } from './config';
-import { median } from './stats';
+import { hold } from '../config';
+import type { HeardOvertone } from '../overtones';
+import { median } from '../stats';
+import type { Hearing, Needle } from './needle';
 
 export interface HoldTimes {
   waitSeconds: number;
   driftSeconds: number;
+}
+
+/**
+ * The needle Tune used until the owner found it unusable: steady, but it stands still while a peg turns and then jumps.
+ * Kept to compare others with.
+ */
+export class SteppingNeedle implements Needle {
+  centre: number | null = null;
+  settled = false;
+  private readonly held = new HeldPitch();
+  private recent: { time: number; heard: HeardOvertone[] }[] = [];
+
+  get value(): number | null {
+    return this.held.value;
+  }
+
+  begin(): void {
+    this.interrupt();
+    this.centre = this.held.value;
+    this.settled = false;
+  }
+
+  interrupt(): void {
+    this.recent = [];
+    this.held.interrupt();
+  }
+
+  hear(hearing: Hearing): void {
+    const { time, heard, combine, slowness } = hearing;
+    this.recent.push({ time, heard });
+    this.recent = this.recent.filter((r) => time - r.time < hold.medianSeconds * slowness);
+    this.centre = combine(heard);
+    const all = this.recent.map((r) => combine(r.heard));
+    if (this.wasRetuned(hearing, all)) {
+      this.held.restart(time, median(all));
+      this.settled = true;
+    }
+    if (this.recent.length < hold.medianReadings) return;
+    const slow = median(all);
+    const quick = median(all.filter((_, i) => time - this.recent[i]!.time < hold.quickSeconds));
+    // A long median is steadier, but lags behind a peg being turned.
+    this.centre = Math.abs(quick - slow) > hold.quickCents ? quick : slow;
+    this.held.step(time, this.centre, { waitSeconds: hold.waitSeconds * slowness, driftSeconds: hold.driftSeconds * slowness });
+    if (!this.held.doubtful) this.settled = true;
+  }
+
+  /** True if a real pluck brought this note back clearly out of its old tuning. */
+  private wasRetuned({ sinceAttack, soft }: Hearing, all: number[]): boolean {
+    const { value } = this;
+    if (value === null || soft || sinceAttack > hold.retunedWithinSeconds || all.length !== hold.retunedReadings) return false;
+    const off = all.map((cents) => cents - value);
+    return span(off) < hold.stableCents && (Math.min(...off) > hold.retunedCents || Math.max(...off) < -hold.retunedCents);
+  }
 }
 
 /** The displayed value of one note. It moves only for a sustained, stable change, such as a peg being turned. */

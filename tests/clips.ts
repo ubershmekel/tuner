@@ -45,7 +45,6 @@ export const clips: Clip[] = [
       [27.6, 28.3, 329.73],
       [29.1, 30.9, 82.43],
     ],
-    conflicts: ['shows 195.96 Hz', 'shows 328.2 Hz', 'shows 329.73 Hz'],
   },
   {
     file: 'guitar-notes-long.wav',
@@ -76,12 +75,14 @@ export const clips: Clip[] = [
       ['B3', [26.118, 26.785, 27.485, 28.118, 28.785]],
       ['E4', [32.385, 33.052, 33.685, 34.418, 35.018]],
     ],
-    conflicts: ['E2 settles', 'G3 settles', 'B3 settles', 'E4 settles'],
+    conflicts: ['E2 settles', 'D3 settles', 'G3 settles', 'B3 settles'],
   },
 ];
 
 /** Recordings that Tune is not checked against, and why. */
 export const waiting: Record<string, string> = {
+  'guitar-tune-up.wav': 'a whole tuning, every string from below, checked against the true pitch in tuning-sessions.test.ts',
+  'guitar-tune-down.wav': 'the same from above',
   'horns-test-video.MOV': 'blown horns, checked in follow.test.ts and measure.test.ts',
   'piano-fixture.wav': 'piano from A0 to F6, checked note by note in steady-piano.test.ts',
   'guitar-fixture-hard-plucks.wav': 'strings plucked hard, with finger noise, checked note by note in steady-guitar.test.ts',
@@ -99,14 +100,12 @@ export interface Cut {
   to: number;
   notes: string[];
   steadyFrames: number;
-  /** As for the recording, but only what differs in this cut. */
-  conflicts?: string[];
 }
 
 export const cutFolder = 'flac';
 
-const cut = (file: string, about: string, source: string, from: number, to: number, notes: string[], steadyFrames: number, conflicts?: string[]): Cut =>
-  ({ file, about, source, from, to, notes, steadyFrames, conflicts });
+const cut = (file: string, about: string, source: string, from: number, to: number, notes: string[], steadyFrames: number): Cut =>
+  ({ file, about, source, from, to, notes, steadyFrames });
 
 export const cuts: Cut[] = [
   cut('pluck-E2.flac', 'plucked five times', 'guitar-5plucks.wav', 0, 4.5, ['E2'], 170),
@@ -124,11 +123,11 @@ export const cuts: Cut[] = [
   cut('tune-D3.flac', 'tuned up', 'guitar-fixture.wav', 4.6, 10.95, ['D3'], 280),
   cut('tune-B3.flac', 'tuned up', 'guitar-fixture.wav', 15.4, 22.4, ['B3'], 300),
   cut('tune-E4.flac', 'tuned up', 'guitar-fixture.wav', 23.1, 28.4, ['E4'], 210),
-  cut('change-E2-A2.flac', 'changing string', 'guitar-fixture.wav', 28.85, 33, ['E2', 'A2'], 175, ['shows 82.43 Hz']),
+  cut('change-E2-A2.flac', 'changing string', 'guitar-fixture.wav', 28.85, 33, ['E2', 'A2'], 175),
 ];
 
 /** The checks of the recording that fall inside a cut, with times moved to match it. */
-export function clipOf({ file, about, source, from, to, notes, steadyFrames, conflicts = [] }: Cut): Clip {
+export function clipOf({ file, about, source, from, to, notes, steadyFrames }: Cut): Clip {
   const whole = clips.find((c) => c.file === source)!;
   const at = (t: number) => t - from;
   const holds = (a: number, b: number) => a >= from && b <= to;
@@ -137,7 +136,7 @@ export function clipOf({ file, about, source, from, to, notes, steadyFrames, con
     about,
     notes,
     steadyFrames,
-    conflicts: [...(whole.conflicts ?? []), ...conflicts],
+    conflicts: whole.conflicts,
     medians: whole.medians?.filter(([a, b]) => holds(a, b)).map(([a, b, hz]) => [at(a), at(b), hz]),
     ringing: whole.ringing
       ?.filter(([, pluck, , seconds]) => holds(pluck, pluck + seconds))

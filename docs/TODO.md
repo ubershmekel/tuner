@@ -9,29 +9,63 @@
 
 - Measure mode: averages a held sound. Tapping a yellow line in Follow or Measure shows that sound's pitch, spread and overtones, with levels in dBFS and relative to the strongest peak.
 - Spectrum mode: named peaks, marks at exact multiples, freeze, peak hold, tap a peak, and compare with a sound saved from note details. Saved sounds survive a reload.
-- New Tune engine and display. All 53 notes in the three recordings are right, each within 0.22 s. The score went from 5.82 to 0.71 (`npm run score`, lower is better). The owner has not tried it yet.
+- New Tune engine and display. All 53 notes in the three recordings are right, each within 0.22 s. The owner tried it and found it stuck and jumpy, so the part that moves the reading was replaced:
+- **Tune follows the peg at once.** The old needle heard the pitch within about 0.05 s, but held the display still for 0.3 to 0.7 s and then jumped. Three needles were compared. The score is now **1.05**, from 2.44 for the old one (`npm run score -- all`, lower is better). It is on a new scale, because it now includes tuning sessions, so it cannot be compared with older scores in git. See "Needles compared".
 
 ## Next
-1. **Owner to confirm Tune by ear and on the phone**, on guitar and piano: is it steady, does it follow a peg quickly enough, and does it sound in tune?
+1. **Owner to confirm Tune on the phone**, on guitar first, then piano: does it follow each nudge at once, and is it still steady enough? `nearSeconds` in [config.ts](../src/engine/config.ts) is the setting between the two. At 0.65 it was calmer, but fell behind the peg.
 2. **Replace the pass/fail pitch tests with a loss over a large corpus.** The owner has decided that yes/no tests for pitch are wrong, and that no single check should be relied on. A first version is on the local branch `corpus-score` (not pushed, not merged): 601 sounds, made of 432 seeded random ones with known pitch, half of them held out, and the real recordings played plain, at 48 kHz, with hiss, and shifted by known cents. First run: loss 3.08, held-out 3.12, in 99 s. Left to do:
+   - It deletes `scripts/score.ts`, which has since been rewritten, so merging will conflict. Move the tuning sessions, the made-up strings and the choice of needle into it.
    - Fix the type error in `score/case.ts` (`findLastIndex` needs a newer `lib`), and get the run under a minute.
    - Check the scorer itself before trusting it. `Follow: singing` averages 22 cents of error, probably because it compares each reading with the pitch at the end of its window instead of the middle. Look into `left to fade 4` (60.96) too.
    - Save a baseline (`npm run score -- --save`), then score the old engine (`bf5cf1b`) on the same corpus.
-   - Remove the pitch tests it replaces: `clip-checks`, `clips`, `cuts`, `steady-*`, `keys-*`, `peg-turns`, `plucks`, `synthetic-*`, including the 14 marked `it.fails`. `follow` and `measure` import `folder` from `clip-checks`. Keep yes/no tests for things that are yes or no, such as the display and saved captures. Decide which pitch checks in `follow`, `measure` and `sustain` go too.
+   - Remove the pitch tests it replaces: `clip-checks`, `clips`, `cuts`, `steady-*`, `keys-*`, `peg-turns`, `plucks`, `synthetic-*`, including those marked `it.fails`. `follow` and `measure` import `folder` from `clip-checks`. Keep yes/no tests for things that are yes or no, such as the display and saved captures. Decide which pitch checks in `follow`, `measure` and `sustain` go too.
    - GitHub only runs `npm test`, so give it one check that the loss over the made-up sounds has not got clearly worse than the baseline.
    - Update the test targets in SPEC.md and the "never loosen a test" rule in AGENTS.md to match.
-3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, slow and quick peg turns while the string rings, and a noisy room.
+3. **More recordings**, ideally kept aside to check changes rather than tune to: another guitar, a bass or ukulele, soft plucks, fingers landing on strings, and a noisy room. The neural needle needs these most.
 4. **Owner to try Follow with a real voice**, and record some singing for `raw-local`: a held note, vibrato, a slide and an octave leap. So far it has only been tested on a synthetic voice (`tests/voice.ts`), the horn video and the guitar recordings.
 5. **Owner to try Measure and Spectrum with real horns.** Hold each note steady for a second or more. The horns in the video mostly bend, which smears their overtones.
 6. **Offline install (PWA):** manifest with portrait orientation, icons, service worker. Phones refuse service workers on the self-signed `npm run phone` address, so test on the GitHub Pages site. It is served from `/tuner/`, so mind the paths and scope.
 
+## Needles compared
+Loss by sound, from `npm run score -- all`. Lower is better. "Made up" means synthesised, because there is no recording.
+
+| | `stepping`, the old one | `gliding`, in the app | `remembering`, neural |
+|---|---|---|---|
+| Guitar tuned up and down | 3.61 | 1.08 | **0.89** |
+| Guitar and piano held | **0.90** | 1.42 | 1.06 |
+| Made-up strings: bass, ukulele, piano, and others | 2.80 | **0.66** | 0.73 |
+| All | 2.44 | 1.05 | **0.89** |
+
+The neural one has heard these recordings in training, so that is not a fair win. On recordings left out of its training (`npm run lab -- compare`):
+
+| | `gliding` | `remembering`, never heard it |
+|---|---|---|
+| `guitar-tune-up` | 1.19 | **1.05** |
+| `guitar-tune-down` | **0.85** | 0.86 |
+| `guitar-fixture-hard-plucks` | **1.44** | 2.36 |
+| `piano-fixture` | 1.29 | 1.28 |
+
+So it is no better yet at following, and wobbles more on hard plucks it does not know. `gliding` is in the app until more recordings change that. Its few constants were also fitted to these recordings, so it has a small advantage too.
+
 ## Open questions for the owner
+- **Are the old stillness limits still wanted?** They were set before the owner asked for immediate feedback, and a needle that follows at once misses some of them. They are kept as they were and marked `it.fails`, each with a ceiling so that it cannot get worse. Most of the movement is the string settling after a pluck.
+
+  | Check | Limit | Now |
+  |---|---|---|
+  | Guitar plucked hard, all plucks of a string: E2, A2, E4 | 1 cent | up to 1.03, 1.7, 1.7 |
+  | The same, G3 | 2 cents | 4.0 |
+  | Piano: E4, E1, B0 | 1.5 cents | up to 1.9, 1.6, 1.6 |
+  | Piano C1 | 1.5 cents | up to 6.4 |
+  | `guitar-5plucks`: D3 agrees with the plain detector | 0.5 cents | 1.4 |
+  | Made-up noise: worst wander in 200 tries | 0.5 cents | 1.1, typically 0.5 |
 - Commit the 16 short clips in `raw-local/flac` (2 MB)? Then GitHub would test real guitar sound before publishing. Listen to them for voices first. To add them: `git add -f raw-local/flac`.
 - A capture is laid over the live spectrum at the level it was recorded, so a horn blown louder sits higher. Line up their strongest peaks instead?
 
 ## Not tested on a real phone
 - Follow, Measure, Spectrum and the mode picker.
-- Detection time. It was 0.43 ms on the owner's iPhone in the first version. On the PC, Tune now takes about 2 ms, up from 0.7–1.1. The target is under 8 ms on the phone: see Settings → Mic check.
+- Tune's new needle.
+- Detection time. It was 0.43 ms on the owner's iPhone in the first version. On the PC, Tune now takes about 2.3 ms, up from 0.7–1.1. The target is under 8 ms on the phone: see Settings → Mic check.
 - Calls, app switching, locking the phone, and whether the screen stays awake.
 - Android, and Safari itself. The owner's iPhone report came from Chrome on iOS 27.
 
@@ -42,8 +76,12 @@ Every recording and what it checks is listed in `tests/clips.ts`. A test fails i
 - The owner's room has a rumble around 55–60 Hz at about −50 dB. The raw detector reads it as A1 when a string fades, so new notes must stand out from learned noise.
 - As E2 and G3 fade, the second partial outlasts the fundamental, so the raw detector jumps up an octave.
 - Damping a string smears the last readings by 10 cents or more, so the engine freezes instead.
-- A pluck bends the string by 1 to 4 cents, mostly sharp, and takes about half a second to settle. Tune's hold keeps that off the screen: on `guitar-5plucks.wav` plucking again nudges the reading by 0.09 cents at most. The first pluck of a new string still shows some of its bend.
-- Steadiness costs speed. After a half-second peg turn on a ringing string, the reading is 1.7 cents off on average over the next 2 s; the old engine managed 0.3 but moved with every pluck. Using a short median while the pitch is changing brought this down from 3.0 at no cost in steadiness.
+- A pluck bends the string by 1 to 4 cents, mostly sharp, and takes about half a second to settle. Tune shows a little of that.
+- Steadiness costs speed, and the owner prefers speed. In the two recorded tunings the reading is on average 0.8 cents from the true pitch, which was found by also listening to the sound after each moment.
+- A string halfway between two notes used to match neither, and showed an octave too low for 2 s. Overtones may now be up to 55 cents from a note.
+- A finger touching a ringing string moves its overtones by different amounts, and a peg moves them all together. That is how a needle tells them apart (`doubts.ts`).
+- Below 80 Hz the engine listens over 0.19 s instead of 0.09. On a made-up bass, the reading is 3 to 4 cents behind while the peg turns, and the first low E takes about 0.4 s to appear.
+- Handling a guitar before the first pluck can show a low note's name for up to half a second, without a reading. It happened at the start of `guitar-tune-up.wav`.
 - Piano strings from about E4 up have clearly stretched overtones. Guitar strings here do not, and correcting for stretch that is not there shifted B3 by 2 cents, so it is only corrected when it explains most of the disagreement between overtones.
 - The bottom of the piano has almost no fundamental, and ripples beside a strong peak can look like A0's overtones, so the namer ignores them.
 - Vibrato blurs its own partials, so the partials stage loses it and Tune goes blank for a wide one. Follow only uses the partials once a sound has faded by `fadedDb`, and lets a loud sound start a note without them.

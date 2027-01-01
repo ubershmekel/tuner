@@ -28,8 +28,10 @@ It replaces an app whose readout jumps on every pluck and whose wide green zone 
 - These values are configurable per mode, plus one user-facing "Steadiness" slider.
 - **Update:** keep detecting a fading note for as long as possible while ignoring the noise.
 
-- **Update:** in Tune, if nobody touches the peg, the reading does not move. In order: the right note (A0 to C8), steady, quick to follow a real peg turn, sounds right to the owner, and honest (no verdict until there is one). Perfect stillness is an ideal, not a pass mark: the owner wants steady improvement, measured by `npm run score`.
-- **Update:** notes are named by their overtones, and stretched overtones are corrected, in every mode. Only Tune holds its reading. Piano bass about 8 cents flat and treble slightly sharp are normal, and are not corrected.
+- **Update:** in Tune, **feedback must be immediate**. Every nudge of a peg shows at once, and keeps moving in the direction the peg is turned until it reaches the note. The owner found the version that held still and then jumped unusable. In order: the right note (A0 to C8), follows the peg, steady when nobody touches it, sounds right to the owner, and honest (no verdict until there is one). Being steady must never mean being stuck. Improvement is measured by `npm run score`, in which following a peg, holding still and made-up sounds each count for a third.
+- **Update:** `guitar-tune-up.wav` and `guitar-tune-down.wav` are what a tuning sounds like: each string is plucked again and again and nudged almost only one way.
+- **Update:** there is room for several algorithms, including small neural networks, so they can be compared on the same sounds. See [lab/README.md](../lab/README.md).
+- **Update:** notes are named by their overtones, and stretched overtones are corrected, in every mode. Only Tune smooths its reading this much. Piano bass about 8 cents flat and treble slightly sharp are normal, and are not corrected.
 - **Update:** a finger touching a string is not a pluck, and a stopped string keeps its last reading, dimmed.
 
 ## Modes
@@ -37,7 +39,7 @@ Named after the goal, not the instrument. Show the caption in the mode picker.
 
 | Mode | Caption | Behaviour |
 |---|---|---|
-| Tune | Get to a note | Very steady. Locks to the nearest note |
+| Tune | Get to a note | Follows the peg at once, ignores plucks and noise. Locks to the nearest note |
 | Follow | Watch the pitch move | Light smoothing so vibrato and slides survive. Scrolls across notes. Shows the average of each held note |
 | Measure | Find out what this is | Averages a held sound and shows its pitch spread. Tap its yellow line for the fundamental and overtone levels |
 | Spectrum | See the overtones | Live spectrum, described below |

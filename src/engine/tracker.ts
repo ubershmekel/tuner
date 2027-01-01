@@ -35,9 +35,8 @@ export interface TrackerSettings {
 /** Applies the 0..100 Steadiness slider. 50 leaves the mode as designed. */
 export function withSteadiness<T extends TrackerSettings | TuneSettings>(settings: T, steadiness: number): T {
   const scale = 4 ** ((steadiness - 50) / 50);
-  const { medianSeconds } = settings;
-  if (settings.kind === 'follow') return { ...settings, medianSeconds: medianSeconds * scale, easeSeconds: settings.easeSeconds * scale };
-  return { ...settings, medianSeconds: medianSeconds * scale, waitSeconds: settings.waitSeconds * scale, driftSeconds: settings.driftSeconds * scale };
+  if (settings.kind === 'tune') return { ...settings, slowness: settings.slowness * scale };
+  return { ...settings, medianSeconds: settings.medianSeconds * scale, easeSeconds: settings.easeSeconds * scale };
 }
 
 export interface TrackedPitch {

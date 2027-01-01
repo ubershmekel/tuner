@@ -1,4 +1,4 @@
-import type { EngineReading, TrackedPitch } from '../src/engine';
+import type { Displayed } from './tuning-sessions';
 
 /** When each note is played in a recording: attack, end, name. From the owner's reference script. */
 export type Played = [from: number, to: number, name: string];
@@ -45,10 +45,10 @@ export interface PlayedResult {
 }
 
 /** A pitch with a value to show. A new note has none until it settles. */
-const hasValue = (p: TrackedPitch) => (p as { settled?: boolean }).settled !== false;
+const hasValue = (p: NonNullable<Displayed['pitch']>) => p.settled !== false;
 
 /** What was displayed during each played note. Dimmed readings count, because they are still on the screen. */
-export function resultsOf(readings: EngineReading[], played: Played[]): PlayedResult[] {
+export function resultsOf(readings: Displayed[], played: Played[]): PlayedResult[] {
   const seen = new Set<string>();
   return played.map(([from, to, name]) => {
     const during = readings.filter((r) => r.raw.time >= from && r.raw.time < to);

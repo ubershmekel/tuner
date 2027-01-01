@@ -8,7 +8,7 @@ import { movements, playedNotes, resultsOf } from './played-notes';
 import { checkSteady } from './steady-checks';
 
 // A0 and F6 are known weak spots. The owner exempted them, so they are only reported.
-await checkSteady('piano-fixture.wav', (name) => (name === 'A0' || name === 'F6' ? Infinity : 1.5));
+await checkSteady('piano-fixture.wav', (name) => (name === 'A0' || name === 'F6' ? Infinity : 1.5), { conflicts: { E4: 2, E1: 2, C1: 4.5, B0: 2 } });
 
 // The other modes show real movement, so only their notes and typical pitch are checked.
 const path = `${folder}/piano-fixture.wav`;

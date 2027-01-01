@@ -29,8 +29,8 @@ export const naming = {
   /** How much of the chance that a peak fits a key by luck is held against that key. */
   luck: 0.5,
   maxOvertone: 24,
-  /** How far a peak may be from where an overtone belongs. The Hz allowance helps the lowest notes. */
-  matchCents: 45,
+  /** How far a peak may be from where an overtone belongs. Over 50, or a string halfway between two keys would fit neither. The Hz allowance helps the lowest notes. */
+  matchCents: 55,
   matchHz: 1.5,
 };
 
@@ -71,8 +71,52 @@ export const stretch = {
   doublesEvery: 12,
 };
 
-/** The Tune display moves only for a lasting, stable change. See hold.ts. */
+/** The needle that always moves towards what is heard. See needles/gliding.ts. */
+export const glide = {
+  /** It looks at the median of the readings over this long, once there are this many, so one bad reading decides nothing. */
+  glanceSeconds: 0.05,
+  readings: 3,
+  /** Time to close most of a gap much smaller than nearCents, and of one much larger. */
+  nearSeconds: 0.5,
+  farSeconds: 0.015,
+  nearCents: 0.5,
+  /** nearCents grows by this many times the noise in the readings, so a rough sound does not make the needle nervous. */
+  noiseCounts: 1.2,
+  /** Readings that span this much within glanceSeconds are followed half as quickly. */
+  jumpyCents: 6,
+  /** How sharply it changes from one to the other. */
+  sharpness: 2,
+  /** A note that has just come up is followed at least this quickly for this long, because its first readings are bent the most. */
+  newSeconds: 0.4,
+  newFollowSeconds: 0.025,
+  /** For this long after a pluck, being sharp counts this much less. */
+  bendSeconds: 0.27,
+  bendSlows: 1.4,
+  /** Readings whose overtones disagree by this much are ignored, but never for longer than doubtSeconds: some strings are just rough. */
+  scatterCents: 1.55,
+  doubtSeconds: 0.2,
+  /** So are all readings for that long after two in a row are this far apart. */
+  leapCents: 5.7,
+  /** So are readings this much quieter than the loudest within slopeSeconds, because a finger is stopping the string. */
+  fallDb: 6,
+  /**
+   * Readings are about 0.06 s old, so while the pitch moves steadily, it is shown this far ahead of them. The slope over
+   * slopeSeconds counts fully once it is well past slowestTurn, in cents per second.
+   */
+  leadSeconds: 0.06,
+  slopeSeconds: 0.17,
+  slowestTurn: 3,
+  mostLeadCents: 2.5,
+};
+
+/** The old needle, which moves only for a lasting, stable change. See needles/stepping.ts. */
 export const hold = {
+  /** The reading is the median over this long, once there are this many. */
+  medianSeconds: 0.7,
+  medianReadings: 6,
+  /** When the median of only the last quickSeconds is this far from the whole one, the pitch is changing, so it is used instead. */
+  quickSeconds: 0.12,
+  quickCents: 2.5,
   bandCents: 2,
   /** Once past the band, a reading must come back within this to count as the same tuning again. */
   returnCents: 1.5,
@@ -104,19 +148,16 @@ export const hold = {
    */
   retunedReadings: 4,
   retunedCents: 6,
+  retunedWithinSeconds: 0.5,
 };
 
-/** What the Steadiness slider scales in Tune. */
 export interface TuneSettings {
   kind: 'tune';
-  /** The reading is the median over this long. */
-  medianSeconds: number;
-  /** See hold. */
-  waitSeconds: number;
-  driftSeconds: number;
+  /** From the Steadiness slider. 1 is as designed, and 2 takes twice as long to move. */
+  slowness: number;
 }
 
-export const tuneSettings: TuneSettings = { kind: 'tune', medianSeconds: 0.7, waitSeconds: hold.waitSeconds, driftSeconds: hold.driftSeconds };
+export const tuneSettings: TuneSettings = { kind: 'tune', slowness: 1 };
 
 /** Tune mode as a whole. See tune-tracker.ts. */
 export const tune = {
@@ -128,11 +169,6 @@ export const tune = {
   softSkipSeconds: 0.4,
   /** A note's stretch is learned for this long once the pitch is no longer ignored. */
   learnSeconds: 0.5,
-  /** Readings needed for a median. */
-  medianReadings: 6,
-  /** When the median of only the last quickSeconds is this far from the whole one, the pitch is changing, so it is used instead. */
-  quickSeconds: 0.12,
-  quickCents: 2.5,
 
   /** Votes count from this long after an attack, when the window has left the old sound behind. */
   voteAfterSeconds: 0.085,

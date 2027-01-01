@@ -55,8 +55,8 @@ export class StretchMemory {
     known.stretched = median(known.fits) > (known.stretched ? stretch.stopFit : stretch.startFit);
     known.b = known.stretched ? median(known.bs) : 0;
 
-    const flat = heard.map((o) => ({ n: o.n, cents: o.cents - sharpness(o.n, known.b) }));
-    const middle = median(flat.map((o) => o.cents));
+    const flat = heard.map((o) => ({ ...o, cents: o.cents - sharpness(o.n, known.b) }));
+    const middle = pitchOf(flat);
     for (const { n, cents } of flat) {
       const list = known.strays.get(n) ?? [];
       if (list.length === 0) known.strays.set(n, list);
@@ -72,16 +72,36 @@ export class StretchMemory {
 
   /** The pitch of the fundamental in cents, by the median of the overtones. */
   combine(note: number, heard: HeardOvertone[]): number {
+    return median(this.flatten(note, heard).map((o) => o.cents));
+  }
+
+  /** The overtones with everything known to be out of line taken out, so that each is a reading of the fundamental. */
+  flatten(note: number, heard: HeardOvertone[]): HeardOvertone[] {
     const known = this.notes.get(note);
-    if (!known) return median(heard.map((o) => o.cents));
+    if (!known) return heard;
     const familiar = heard.filter((o) => known.stray.has(o.n));
     const use = familiar.length > 0 ? familiar : heard;
-    return median(use.map((o) => o.cents - sharpness(o.n, known.b) - (known.stray.get(o.n) ?? 0)));
+    return use.map((o) => ({ ...o, cents: o.cents - sharpness(o.n, known.b) - (known.stray.get(o.n) ?? 0) }));
   }
 
   clear(): void {
     this.notes.clear();
   }
+}
+
+/**
+ * The pitch of overtones that disagree a little: the louder and higher ones count for more, as they do for any method
+ * that looks at how often the whole sound repeats, other tuners included. A plain median read high strings 3 cents flat.
+ */
+function pitchOf(heard: HeardOvertone[]): number {
+  let sum = 0;
+  let total = 0;
+  for (const { n, cents, db } of heard) {
+    const weight = 10 ** (db / 10) * n * n;
+    sum += cents * weight;
+    total += weight;
+  }
+  return sum / total;
 }
 
 function keep(list: number[], value: number): void {

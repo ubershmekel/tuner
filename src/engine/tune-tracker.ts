@@ -1,5 +1,5 @@
-import { hold, overtones as overtoneConfig, tune, type TuneSettings } from './config';
-import { HeldPitch } from './hold';
+import { overtones as overtoneConfig, tune, type TuneSettings } from './config';
+import type { Hearing, Needle, NeedleMaker } from './needles/needle';
 import type { NoteNamer } from './note-namer';
 import type { HeardOvertone, OvertoneMeter } from './overtones';
 import { median } from './stats';
@@ -25,17 +25,14 @@ interface Vote {
 }
 
 /**
- * Tune mode: shows how a string is tuned, not what the sound is doing this instant.
- * It names the note, reads each overtone by itself, and moves the display only for a lasting change.
+ * Tune mode: shows how a string is tuned, and follows its peg, but not every wobble of the sound.
+ * It names the note and reads each overtone by itself. A needle decides how the display moves.
  */
 export class TuneTracker {
   private note: number | null = null;
-  private readonly holds = new Map<number, HeldPitch>();
-  /** False from a change of note until its readings agree on a value. */
-  private settled = false;
-  /** The latest pitch in cents from the note, before the hold. */
+  private readonly needles = new Map<number, Needle>();
+  /** The latest pitch in cents from the note, before the needle. */
   private centre = 0;
-  private recent: { time: number; heard: HeardOvertone[] }[] = [];
   private votes: Vote[] = [];
   /** Weight of every vote since the last real attack, by note. */
   private readonly tally = new Map<number, number>();
@@ -61,6 +58,7 @@ export class TuneTracker {
     private readonly ears: Ears,
     public settings: TuneSettings,
     private a4: number,
+    private readonly makeNeedle: NeedleMaker,
   ) {}
 
   get lockedNote(): number | null {
@@ -70,12 +68,10 @@ export class TuneTracker {
   setA4(a4: number): void {
     if (a4 === this.a4) return;
     this.a4 = a4;
-    this.holds.clear();
+    this.needles.clear();
     this.ears.stretch.clear();
     this.votes = [];
-    this.recent = [];
     this.centre = 0;
-    this.settled = false;
   }
 
   /** Carries on with a note that another mode was showing. */
@@ -108,10 +104,10 @@ export class TuneTracker {
     const wasLive = time - this.clearAt <= tune.holdSeconds;
     if (clear >= (wasLive ? tune.keepDb : tune.reviveDb)) this.clearAt = time;
     const skip = this.attacked === 'soft' ? tune.softSkipSeconds : tune.skipSeconds;
-    const heard = clear >= tune.measureDb && time - this.attackAt >= skip ? this.measure(time) : null;
+    const heard = clear >= tune.measureDb && time - this.attackAt >= skip ? this.measure(raw) : null;
 
-    const held = this.holds.get(this.note);
-    const cents = held?.value ?? this.centre;
+    const needle = this.needleFor(this.note);
+    const cents = needle.value ?? this.centre;
     const settling = this.liveAtAttack && time - this.attackAt < tune.skipSeconds;
     return {
       time,
@@ -119,7 +115,7 @@ export class TuneTracker {
       hz: this.hzOf(this.note, cents),
       cents,
       live: settling || time - this.clearAt <= tune.holdSeconds,
-      settled: this.settled,
+      settled: needle.settled,
       onset,
       heard,
     };
@@ -132,9 +128,8 @@ export class TuneTracker {
     this.dampedAt = -Infinity;
     this.levels = [];
     this.votes = [];
-    this.recent = [];
     this.attacked = 'new';
-    if (this.note !== null) this.holds.get(this.note)?.interrupt();
+    if (this.note !== null) this.needleFor(this.note).interrupt();
   }
 
   private watchLevel({ time, level, quickLevel }: StreamReading): void {
@@ -174,6 +169,9 @@ export class TuneTracker {
     this.votes = this.votes.filter((v) => time - v.time < span);
 
     const leader = this.leader();
+    // Between two keys the votes are split, but the sound is clear: either will do.
+    const beside = Math.max(this.shareOf(leader.note - 1), this.shareOf(leader.note + 1));
+    leader.share += beside;
     if (leader.note === this.note || leader.share < (attacked ? tune.voteShare : tune.changeShare)) return;
     if (attacked ? leader.count < tune.votes : time - this.votes[0]!.time < (this.note === null ? tune.firstSeconds : tune.changeSeconds * 0.9)) return;
     if (this.note !== null) {
@@ -203,6 +201,16 @@ export class TuneTracker {
     return { note, count: scores.length, share: total > 0 ? weight / total : 0, score: median(scores) };
   }
 
+  private shareOf(note: number): number {
+    let share = 0;
+    let total = 0;
+    for (const v of this.votes) {
+      total += v.weight;
+      if (v.note === note) share += v.weight;
+    }
+    return total > 0 ? share / total : 0;
+  }
+
   /** True if what is sounding is about midway between a note and its neighbour, so the one shown should stay. */
   private isBetween(note: number, neighbour: number): boolean {
     const heard = this.listen(note, 0);
@@ -215,10 +223,9 @@ export class TuneTracker {
     if (this.attacked === 'quiet') this.acceptAttack();
     this.note = note;
     this.startedAt = time - this.attackAt < tune.attackSeconds ? this.attackAt : time - tune.skipSeconds;
-    this.centre = this.holds.get(note)?.value ?? 0;
-    this.holds.get(note)?.interrupt();
-    this.recent = [];
-    this.settled = false;
+    const needle = this.needleFor(note);
+    needle.begin();
+    this.centre = needle.centre ?? 0;
     this.clearAt = time;
   }
 
@@ -241,57 +248,46 @@ export class TuneTracker {
     return samples && meter.measure(samples, hz, namer).map((o) => ({ ...o, cents: o.cents + centre }));
   }
 
-  /** Takes a reading, and moves the held value if it should move. */
-  private measure(time: number): TrackedPitch['heard'] {
+  private needleFor(note: number): Needle {
+    let needle = this.needles.get(note);
+    if (!needle) this.needles.set(note, (needle = this.makeNeedle()));
+    return needle;
+  }
+
+  /** Takes a reading and lets the needle move. */
+  private measure({ time, level }: StreamReading): TrackedPitch['heard'] {
     const { stretch } = this.ears;
-    const heard = this.listen(this.note!, this.centre);
+    const note = this.note!;
+    const heard = this.listen(note, this.centre);
     if (!heard || heard.length === 0) return null;
-    if (time - this.startedAt < tune.skipSeconds + tune.learnSeconds) stretch.learn(this.note!, heard);
-    this.recent.push({ time, heard });
-    this.recent = this.recent.filter((r) => time - r.time < this.settings.medianSeconds);
-    const now = stretch.combine(this.note!, heard);
-    this.centre = now;
-    if (this.wasRetuned(time)) {
-      this.holds.get(this.note!)!.restart(time, median(this.recent.map((r) => stretch.combine(this.note!, r.heard))));
-      this.settled = true;
+    if (time - this.startedAt < tune.skipSeconds + tune.learnSeconds) stretch.learn(note, heard);
+    const now = stretch.combine(note, heard);
+    const hearing: Hearing = {
+      time,
+      heard,
+      combine: (h) => stretch.combine(note, h),
+      flatten: (h) => stretch.flatten(note, h),
+      level,
+      sinceAttack: time - this.attackAt,
+      soft: this.attacked === 'soft',
+      slowness: this.settings.slowness,
+    };
+    const needle = this.needleFor(note);
+    needle.hear(hearing);
+    this.centre = needle.centre ?? now;
+    const shown = needle.value ?? 0;
+    if (Math.abs(shown) > tune.leaveCents) {
+      // Turned far enough to be the neighbour now.
+      const steps = Math.round(shown / 100);
+      this.note = note + steps;
+      this.centre -= 100 * steps;
+      const next = this.needleFor(this.note);
+      next.begin();
+      const moved = heard.map((o) => ({ ...o, cents: o.cents - 100 * steps }));
+      next.hear({ ...hearing, heard: moved, combine: (h) => stretch.combine(note, h), flatten: (h) => stretch.flatten(note, h) });
     }
-    if (this.recent.length >= tune.medianReadings) {
-      const slow = median(this.recent.map((r) => stretch.combine(this.note!, r.heard)));
-      const quick = median(this.recent.filter((r) => time - r.time < tune.quickSeconds).map((r) => stretch.combine(this.note!, r.heard)));
-      // A long median is steadier, but lags behind a peg being turned.
-      const middle = Math.abs(quick - slow) > tune.quickCents ? quick : slow;
-      this.centre = middle;
-      this.moveTo(time, middle);
-    }
-    const hz = this.hzOf(this.note!, 0);
-    const window = hz < overtoneConfig.lowHz ? overtoneConfig.lowWindowSeconds : overtoneConfig.windowSeconds;
-    return { time: time - window / 2, pitch: this.note! + now / 100 };
-  }
-
-  /** True if a real pluck brought this note back clearly out of its old tuning. */
-  private wasRetuned(time: number): boolean {
-    const value = this.holds.get(this.note!)?.value ?? null;
-    if (value === null || this.attacked === 'soft' || time - this.attackAt > tune.attackSeconds || this.recent.length !== hold.retunedReadings) return false;
-    const off = this.recent.map((r) => this.ears.stretch.combine(this.note!, r.heard) - value);
-    const [low, high] = [Math.min(...off), Math.max(...off)];
-    return high - low < hold.stableCents && (low > hold.retunedCents || high < -hold.retunedCents);
-  }
-
-  private moveTo(time: number, cents: number): void {
-    if (Math.abs(cents) > tune.leaveCents) {
-      const steps = Math.round(cents / 100);
-      const moved = new HeldPitch();
-      moved.step(time, cents - 100 * steps);
-      this.note! += steps;
-      this.holds.set(this.note!, moved);
-      this.recent = [];
-      this.centre = cents - 100 * steps;
-      return;
-    }
-    let held = this.holds.get(this.note!);
-    if (!held) this.holds.set(this.note!, (held = new HeldPitch()));
-    held.step(time, cents, this.settings);
-    if (!held.doubtful) this.settled = true;
+    const window = this.hzOf(note, 0) < overtoneConfig.lowHz ? overtoneConfig.lowWindowSeconds : overtoneConfig.windowSeconds;
+    return { time: time - window / 2, pitch: note + now / 100 };
   }
 
   private hzOf(note: number, cents: number): number {
